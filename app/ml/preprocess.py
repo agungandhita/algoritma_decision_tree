@@ -1,3 +1,4 @@
+import math
 import re
 from collections import Counter
 from typing import Any
@@ -8,6 +9,11 @@ FITUR = ['Interaksi Sosial', 'Regulasi Emosi', 'Empati', 'Kerja Sama']
 LABEL_COL = 'label'
 SKALA_VALID = {1, 2, 3, 4}
 KOLOM_SKOR = ['IS1', 'IS2', 'IS3', 'RE1', 'RE2', 'RE3', 'EM1', 'EM2', 'EM3', 'KS1', 'KS2', 'KS3']
+
+# Konstanta Pembagian Data — Rumus Slovin (N=200, e=5%)
+# n = 200 / (1 + 200 × 0.05²) = 200 / 1.5 ≈ 133.33 → dibulatkan ke atas = 134
+N_LATIH_SLOVIN = 134   # Data latih (dari rumus Slovin)
+N_UJI_SLOVIN   = 61    # Data uji  = (200 - 134) - 5 simulasi Bab 3 = 61
 
 
 def kat_interaksi_sosial(total: int) -> str:
@@ -104,30 +110,61 @@ def penilaian_ke_fitur(p) -> dict[str, Any]:
     }
 
 
+def hitung_slovin(N: int, e: float = 0.05) -> int:
+    """
+    Rumus Slovin: n = N / (1 + N*e^2)
+    N = jumlah populasi, e = batas kesalahan (default 5%)
+    Untuk N=200, e=0.05 -> n = 200 / (1 + 200*0.0025) = 200 / 1.5 ≈ 133.33 -> 134
+    """
+    n = N / (1 + N * (e ** 2))
+    return math.ceil(n)
+
+
 def siapkan_dataset(
     penilaian_list,
-    test_size: float | int = 0.2,
+    test_size: float | int | None = None,
     random_state: int = 42,
-    target_angkatan_uji: int | None = 2025
+    target_angkatan_uji: int | None = 2025,
+    n_latih_slovin: int = 134,
+    n_uji_slovin: int = 61,
 ) -> tuple[list[dict], list[dict], dict[str, Any]]:
     """
-    Menyiapkan dataset latih dan uji (proporsi 80:20 -> 160 latih : 40 uji).
-    Jika target_angkatan_uji disetel (default 2025), data uji (40 sampel)
-    diambil khusus dari angkatan tersebut menggunakan stratified sampling,
-    sedangkan sisa angkatan target + seluruh angkatan lainnya masuk ke data latih (160 sampel).
+    Menyiapkan dataset latih dan uji sesuai Rumus Slovin (Batas Kesalahan 5%).
+    Populasi: 200 siswa → Slovin → 134 data latih.
+    Sisa 200 - 134 = 66, dikurangi 5 data simulasi Bab 3 → 61 data uji.
+    Data uji diambil dari Angkatan 2025 (jika tersedia ≥ 61 data).
+    Jika data Angkatan 2025 < 61, diambil tambahan dari angkatan lain yang belum
+    dipakai sebagai data latih maupun simulasi.
+
+    Args:
+        penilaian_list : list objek Penilaian (SQLAlchemy) berlabel.
+        test_size      : diabaikan (Slovin digunakan). Dipertahankan untuk
+                         kompatibilitas mundur.
+        random_state   : seed acak untuk reproduktibilitas.
+        target_angkatan_uji : angkatan prioritas untuk data uji (default 2025).
+        n_latih_slovin : jumlah data latih dari Slovin (default 134).
+        n_uji_slovin   : jumlah data uji efektif setelah dikurangi simulasi
+                         (default 61 = 66 - 5 simulasi Bab 3).
     """
     dataset = [penilaian_ke_fitur(p) for p in penilaian_list if p.label]
 
     if len(dataset) < 5:
         raise ValueError(f"Jumlah data berlabel tidak mencukupi: {len(dataset)} baris (minimal 5).")
 
-    # Hitung jumlah sampel uji
-    if isinstance(test_size, float):
-        n_uji = max(1, int(round(len(dataset) * test_size)))
+    # Gunakan nilai Slovin sebagai default jika total dataset ≥ 200
+    total = len(dataset)
+    if total >= 200:
+        n_uji = n_uji_slovin
     else:
-        n_uji = int(test_size)
+        # Fallback proporsional jika dataset belum penuh 200
+        if isinstance(test_size, float) and test_size is not None:
+            n_uji = max(1, int(round(total * test_size)))
+        elif isinstance(test_size, int) and test_size is not None:
+            n_uji = int(test_size)
+        else:
+            n_uji = max(1, int(round(total * (n_uji_slovin / 200))))
 
-    # Bila diminta data uji dari angkatan tertentu (misal 2025)
+    # Bila diminta data uji dari angkatan tertentu (default 2025)
     pakai_angkatan_target = False
     if target_angkatan_uji is not None:
         dataset_target = [d for d in dataset if d.get('angkatan') == target_angkatan_uji]
@@ -150,7 +187,27 @@ def siapkan_dataset(
                 )
 
             data_uji = [dataset_target[i] for i in idx_uji_target]
-            data_latih = dataset_lain + [dataset_target[i] for i in idx_latih_target]
+            # Gabungkan sisa angkatan target + angkatan lain sebagai kandidat data latih
+            kandidat_latih = dataset_lain + [dataset_target[i] for i in idx_latih_target]
+
+            # Batasi data latih sesuai Slovin jika total lebih dari n_latih_slovin
+            if len(kandidat_latih) > n_latih_slovin:
+                labels_latih = [d[LABEL_COL] for d in kandidat_latih]
+                counts_latih = Counter(labels_latih)
+                bisa_stratify_latih = all(c >= 2 for c in counts_latih.values()) and len(counts_latih) > 1
+                idx_kl = list(range(len(kandidat_latih)))
+                n_ambil = n_latih_slovin
+                if bisa_stratify_latih:
+                    _, idx_latih_final = train_test_split(
+                        idx_kl, test_size=n_ambil, random_state=random_state, stratify=labels_latih
+                    )
+                else:
+                    _, idx_latih_final = train_test_split(
+                        idx_kl, test_size=n_ambil, random_state=random_state
+                    )
+                data_latih = [kandidat_latih[i] for i in idx_latih_final]
+            else:
+                data_latih = kandidat_latih
 
     if not pakai_angkatan_target:
         labels = [d[LABEL_COL] for d in dataset]
@@ -174,6 +231,7 @@ def siapkan_dataset(
         'total': len(dataset),
         'n_latih': len(data_latih),
         'n_uji': len(data_uji),
+        'metode_pembagian': 'Rumus Slovin (e=5%) – 134 Latih : 61 Uji' if total >= 200 else 'Proporsional',
         'target_angkatan_uji': target_angkatan_uji if pakai_angkatan_target else None,
         'dist_latih': dict(Counter(d[LABEL_COL] for d in data_latih)),
         'dist_uji': dict(Counter(d[LABEL_COL] for d in data_uji)),

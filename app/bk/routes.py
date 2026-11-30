@@ -6,6 +6,7 @@ from collections import Counter
 from datetime import datetime
 from typing import Any
 
+import joblib
 import openpyxl
 from flask import (
     Blueprint,
@@ -24,7 +25,7 @@ from xhtml2pdf import pisa
 
 from app.auth.decorators import guru_bk_required
 from app.ml.c45 import LABEL_BAIK, LABEL_PP, C45Classifier
-from app.ml.preprocess import FITUR, siapkan_dataset, validasi_skor
+from app.ml.preprocess import FITUR, N_LATIH_SLOVIN, N_UJI_SLOVIN, siapkan_dataset, validasi_skor
 from app.models import (
     AturanC45,
     AuditTrail,
@@ -826,9 +827,15 @@ def model_latih():
         return redirect(url_for('bk.model_index'))
 
     try:
-        # Pembagian 80:20 (160 Latih : 40 Uji) dengan 40 data uji khusus Angkatan 2025
+        # Pembagian data menggunakan Rumus Slovin (e=5%):
+        # N=200 → n_latih=134 (Slovin), n_uji=61 (sisa 66 dikurangi 5 simulasi Bab 3)
+        # Data uji diambil dari Angkatan 2025 secara prioritas
         data_latih, data_uji, lap = siapkan_dataset(
-            penilaian_list, test_size=0.2, random_state=42, target_angkatan_uji=2025
+            penilaian_list,
+            random_state=42,
+            target_angkatan_uji=2025,
+            n_latih_slovin=N_LATIH_SLOVIN,
+            n_uji_slovin=N_UJI_SLOVIN,
         )
     except (ValueError, RuntimeError) as e:
         flash(f'Gagal membagi data latih dan uji: {e!s}', 'danger')
@@ -836,18 +843,24 @@ def model_latih():
 
     versi = f"v{datetime.now().strftime('%Y%m%d_%H%M%S')}"
 
-    # Latih model C4.5 murni pada 160 data latih
+    # Latih model C4.5 pada data latih (Slovin 134)
     clf = C45Classifier(min_samples_split=2, max_depth=10)
     clf.fit(data_latih, FITUR, versi_model=versi)
 
-    # Evaluasi murni pada 40 data uji angkatan 2025
+    # Simpan model ke file .joblib untuk persistensi dan inspeksi offline
+    models_dir = os.path.join(current_app.root_path, 'static', 'models')
+    os.makedirs(models_dir, exist_ok=True)
+    model_path = os.path.join(models_dir, f'{versi}.joblib')
+    joblib.dump(clf, model_path)
+
+    # Evaluasi pada data uji (61 dari Angkatan 2025)
     y_true = [d['label'] for d in data_uji]
     preds = clf.predict(data_uji)
     y_pred = [p[0] for p in preds]
 
     metrik = C45Classifier.evaluasi(y_true, y_pred)
 
-    # Rincian 40 Data Uji
+    # Rincian Data Uji (confusion matrix per siswa)
     detail_uji = []
     for i, d in enumerate(data_uji, start=1):
         pred, path, conf = clf.predict_one(d)
@@ -868,7 +881,7 @@ def model_latih():
             'path_aturan': path
         })
 
-    # Simpan Aturan C4.5 ke tabel
+    # Simpan Aturan JIKA-MAKA ke tabel
     for r in clf.aturan:
         aturan = AturanC45(
             versi_model=versi,
@@ -880,7 +893,7 @@ def model_latih():
         )
         db.session.add(aturan)
 
-    # Simpan Log Model dengan pohon_json, rincian evaluasi & parameter persistensi permanen
+    # Simpan Log Model ke database
     dilatih_oleh_id = getattr(current_user, 'id', None)
     log = LogModel(
         versi_model=versi,
@@ -900,7 +913,15 @@ def model_latih():
         dist_latih=json.dumps(lap.get('dist_latih', {})),
         dist_uji=json.dumps(lap.get('dist_uji', {})),
         fitur_masukan=json.dumps(FITUR),
-        parameter_split=json.dumps({'test_size': 0.2, 'random_state': 42, 'stratified': True, 'target_angkatan_uji': 2025}),
+        parameter_split=json.dumps({
+            'metode': 'Rumus Slovin (e=5%)',
+            'n_latih': N_LATIH_SLOVIN,
+            'n_uji': N_UJI_SLOVIN,
+            'random_state': 42,
+            'stratified': True,
+            'target_angkatan_uji': 2025,
+            'file_model': f'{versi}.joblib'
+        }),
         detail_data_uji=json.dumps(detail_uji),
         dilatih_oleh=dilatih_oleh_id
     )
@@ -908,10 +929,11 @@ def model_latih():
     db.session.commit()
 
     flash(
-        f'Model C4.5 ({versi}) berhasil dilatih dengan data uji Angkatan 2025 (n={len(data_uji)})! '
+        f'Model C4.5 ({versi}) berhasil dilatih! '
+        f'Data Latih: {len(data_latih)} (Slovin), Data Uji Angkatan 2025: {len(data_uji)}. '
         f'Akurasi: {metrik["akurasi"]*100:.1f}%, Presisi: {metrik["presisi"]*100:.1f}%, '
         f'Recall: {metrik["recall"]*100:.1f}%, F1-Score: {metrik["f1_score"]*100:.1f}%. '
-        f'{len(clf.aturan)} Aturan JIKA-MAKA terbentuk.',
+        f'{len(clf.aturan)} Aturan JIKA-MAKA terbentuk. File model: {versi}.joblib',
         'success'
     )
     return redirect(url_for('bk.model_index'))

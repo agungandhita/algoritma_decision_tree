@@ -1,19 +1,11 @@
 {% extends 'base.html' %}
-{% block title %}Model C4.5 & Pelatihan{% endblock %}
+{% block title %}Model C4.5{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <div>
     <h4 class="fw-bold text-dark mb-1">Model Decision Tree C4.5</h4>
-    <p class="text-muted small mb-0">Manajemen pelatihan model, evaluasi metrik (80:20 Stratified Split), dan visualisasi pohon keputusan.</p>
-  </div>
-  <div>
-    <form method="POST" action="{{ url_for('bk.model_latih') }}" class="d-inline" onsubmit="return confirm('Mulai proses pelatihan model C4.5 baru dari data penilaian berlabel?');">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="btn btn-primary btn-sm shadow-sm">
-        <i class="bi bi-play-circle-fill me-1"></i> Latih Ulang Model C4.5
-      </button>
-    </form>
+    <p class="text-muted small mb-0">Evaluasi metrik, visualisasi pohon keputusan, dan hasil klasifikasi siswa.</p>
   </div>
 </div>
 
@@ -120,11 +112,11 @@
             <span class="badge bg-dark rounded-pill">{{ (model_aktif.n_latih or 160) + (model_aktif.n_uji or 40) }} siswa</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
-            <span>Data Latih (Training 80%)</span>
+            <span>Data Latih (Rumus Slovin, e=5%)</span>
             <span class="badge bg-primary rounded-pill">{{ model_aktif.n_latih }} sampel</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
-            <span>Data Uji (Testing 20% - Angkatan {{ model_aktif.angkatan_uji or 2025 }})</span>
+            <span>Data Uji (Angkatan {{ model_aktif.angkatan_uji or 2025 }})</span>
             <span class="badge bg-secondary rounded-pill">{{ model_aktif.n_uji }} sampel</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">

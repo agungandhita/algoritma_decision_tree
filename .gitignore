@@ -1,24 +1,43 @@
-# Python bytecode & cache
+# ── Python bytecode & cache ───────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
+.ruff_cache/
 
-# Environments
+# ── Virtual environments ──────────────────────────────────────────────────────
 venv/
 env/
 ENV/
 .venv/
+.env/
 
-# Secrets & Environment variables
+# ── Environment & secrets ─────────────────────────────────────────────────────
 .env
 .env.local
 .env.*.local
 
-# Backups (SQL dumps with real data)
-backups/*.sql
+# ── Backups (data asli / dump SQL — jangan diunggah) ─────────────────────────
+backups/
+*.sql
+*.json.bak
 
-# OS metadata
+# ── Model ML tersimpan (bisa besar, regenerate via seed/latih) ───────────────
+app/static/models/*.joblib
+app/static/models/*.pkl
+
+# ── Upload pengguna ───────────────────────────────────────────────────────────
+app/static/uploads/
+
+# ── Dataset asli (jangan unggah data siswa nyata) ────────────────────────────
+*.xlsx
+*.xls
+*.csv
+
+# ── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+
+# ── OS metadata ───────────────────────────────────────────────────────────────
 .DS_Store
 .DS_Store?
 ._*
@@ -27,17 +46,14 @@ backups/*.sql
 ehthumbs.db
 Thumbs.db
 
-# IDE & Editor
+# ── IDE & Editor ─────────────────────────────────────────────────────────────
 .vscode/
 .idea/
 *.sublime-project
 *.sublime-workspace
+pyrightconfig.json
 
-# Testing & Coverage
+# ── Testing & Coverage ───────────────────────────────────────────────────────
 .pytest_cache/
 .coverage
 htmlcov/
-
-# Logs
-*.log
-
