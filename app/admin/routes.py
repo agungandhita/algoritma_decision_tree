@@ -171,6 +171,47 @@ def pengguna_toggle_status(id):
     return redirect(url_for('admin.pengguna_list'))
 
 
+@admin_bp.route('/pengguna/<id>/hapus', methods=['POST'])
+@admin_required
+def pengguna_hapus(id):
+    if id == current_user.id:
+        flash('Anda tidak dapat menghapus akun Anda sendiri.', 'warning')
+        return redirect(url_for('admin.pengguna_list'))
+
+    user = Pengguna.query.get_or_404(id)
+
+    # Cek relasi RESTRICT pada penilaian & pengamatan agar tidak error SQL
+    ada_penilaian = Penilaian.query.filter_by(penilai_id=user.id).first() is not None
+    ada_pengamatan = Pengamatan.query.filter_by(pengamat_id=user.id).first() is not None
+    if ada_penilaian or ada_pengamatan:
+        flash(
+            f'Akun {user.username} tidak dapat dihapus karena masih memiliki riwayat data penilaian atau pengamatan. '
+            'Silakan nonaktifkan akun sebagai gantinya.',
+            'warning'
+        )
+        return redirect(url_for('admin.pengguna_list'))
+
+    username_del = user.username
+    nama_del = user.nama_lengkap
+    peran_del = user.peran
+
+    catat_audit(
+        aksi='HAPUS',
+        tabel='pengguna',
+        record_id=user.id,
+        data_lama={'username': username_del, 'nama_lengkap': nama_del, 'peran': peran_del},
+        keterangan=f"Menghapus akun pengguna {nama_del} ({username_del})",
+        user=current_user,
+        ip_address=request.remote_addr,
+        user_agent=request.user_agent.string
+    )
+
+    db.session.delete(user)
+    db.session.commit()
+    flash(f'Akun pengguna {nama_del} ({username_del}) berhasil dihapus.', 'success')
+    return redirect(url_for('admin.pengguna_list'))
+
+
 # ── Kelola Siswa ─────────────────────────────────────────────────────────────
 @admin_bp.route('/siswa')
 @admin_required

@@ -109,7 +109,7 @@
         <ul class="list-group list-group-flush border rounded mb-3">
           <li class="list-group-item d-flex justify-content-between align-items-center">
             <span>Total Siswa Terdaftar</span>
-            <span class="badge bg-dark rounded-pill">{{ (model_aktif.n_latih or 160) + (model_aktif.n_uji or 40) }} siswa</span>
+            <span class="badge bg-dark rounded-pill">{{ (model_aktif.n_latih or 134) + (model_aktif.n_uji or 61) }} siswa</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
             <span>Data Latih (Rumus Slovin, e=5%)</span>
@@ -123,10 +123,10 @@
             <span>Distribusi Kelas Data Latih</span>
             <span class="small fw-semibold">
               {% if dist_latih_dict %}
-                <span class="text-success">Baik: {{ dist_latih_dict.get('Baik', 118) }}</span> | 
-                <span class="text-danger">Perlu Pendampingan: {{ dist_latih_dict.get('Perlu Pendampingan', 42) }}</span>
+                <span class="text-success">Baik: {{ dist_latih_dict.get('Baik', 0) }}</span> | 
+                <span class="text-danger">Perlu Pendampingan: {{ dist_latih_dict.get('Perlu Pendampingan', 0) }}</span>
               {% else %}
-                <span class="text-success">Baik: 118</span> | <span class="text-danger">Perlu Pendampingan: 42</span>
+                <span class="text-muted">-</span>
               {% endif %}
             </span>
           </li>
@@ -134,10 +134,10 @@
             <span>Distribusi Kelas Data Uji</span>
             <span class="small fw-semibold">
               {% if dist_uji_dict %}
-                <span class="text-success">Baik: {{ dist_uji_dict.get('Baik', 29) }}</span> | 
-                <span class="text-danger">Perlu Pendampingan: {{ dist_uji_dict.get('Perlu Pendampingan', 11) }}</span>
+                <span class="text-success">Baik: {{ dist_uji_dict.get('Baik', 0) }}</span> | 
+                <span class="text-danger">Perlu Pendampingan: {{ dist_uji_dict.get('Perlu Pendampingan', 0) }}</span>
               {% else %}
-                <span class="text-success">Baik: 29</span> | <span class="text-danger">Perlu Pendampingan: 11</span>
+                <span class="text-muted">-</span>
               {% endif %}
             </span>
           </li>
@@ -209,7 +209,7 @@
             </span>
           </div>
           <small class="text-muted d-block mt-2">
-            * <em>Target Positif:</em> "Perlu Pendampingan". Metrik dihitung 100% otomatis dari prediksi 40 data uji aktual tanpa manipulasi.
+            * <em>Target Positif:</em> "Perlu Pendampingan". Akurasi dan Confusion Matrix digunakan untuk menguji kecocokan sistem dengan {{ model_aktif.n_uji }} data uji, bukan sebagai penentu tunggal keputusan pendampingan.
           </small>
         </div>
         {% endif %}
@@ -218,11 +218,11 @@
   </div>
 </div>
 
-<!-- Card Rincian 40 Data Uji Aktual (Evaluasi Transparan & Audit Metrik) -->
+<!-- Card Rincian Data Uji Aktual (Pengecekan Manual per Siswa & Confusion Matrix) -->
 <div class="card mb-4 border-secondary shadow-sm">
   <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <span class="fw-bold"><i class="bi bi-card-checklist me-1"></i> Detail Prediksi 40 Data Uji Aktual (Angkatan {{ model_aktif.angkatan_uji or 2025 }})</span>
-    <span class="badge bg-light text-secondary">Akses Terproteksi: Guru BK & Admin</span>
+    <span class="fw-bold"><i class="bi bi-card-checklist me-1"></i> Pengecekan Manual Per Siswa pada {{ model_aktif.n_uji }} Data Uji (Angkatan {{ model_aktif.angkatan_uji or 2025 }})</span>
+    <span class="badge bg-light text-secondary">Confusion Matrix Audit</span>
   </div>
   <div class="card-body p-0">
     <div class="table-responsive" style="max-height: 480px; overflow-y: auto;">
@@ -283,8 +283,13 @@
     </div>
   </div>
   <div class="card-footer bg-light text-muted small d-flex justify-content-between align-items-center">
-    <span>Seluruh 40 data uji berasal dari siswa Angkatan 2025 dan tidak pernah disertakan dalam proses induksi pohon C4.5.</span>
-    <span class="fw-bold">Ringkasan: 39 Tepat (97.5%) | 1 Meleset (2.5%)</span>
+    <span>Seluruh {{ model_aktif.n_uji }} data uji diprioritaskan dari siswa Angkatan {{ model_aktif.angkatan_uji or 2025 }} dan tidak disertakan dalam proses pelatihan model.</span>
+    {% if detail_uji_list %}
+      {% set n_tepat = detail_uji_list | selectattr('is_benar') | list | length %}
+      {% set n_total_uji = detail_uji_list | length %}
+      {% set n_meleset = n_total_uji - n_tepat %}
+      <span class="fw-bold">Ringkasan: {{ n_tepat }} Cocok ({{ '%.1f'|format((n_tepat / n_total_uji) * 100) }}%) | {{ n_meleset }} Meleset ({{ '%.1f'|format((n_meleset / n_total_uji) * 100) }}%)</span>
+    {% endif %}
   </div>
 </div>
 {% endif %}

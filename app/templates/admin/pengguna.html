@@ -56,6 +56,14 @@
                   <i class="bi bi-{{ 'slash-circle' if u.is_active else 'check-circle' }}"></i>
                 </button>
               </form>
+              {% if u.id != current_user.id %}
+              <form method="POST" action="{{ url_for('admin.pengguna_hapus', id=u.id) }}" class="d-inline" onsubmit="return confirm('Hapus akun {{ u.username }} secara permanen?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger" title="Hapus Akun">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+              {% endif %}
             </div>
           </td>
         </tr>

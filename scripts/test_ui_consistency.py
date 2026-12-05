@@ -67,9 +67,15 @@ def test_ui_consistency():
         assert res.status_code == 200
         html = res.data.decode('utf-8')
         assert "Akurasi Model C4.5" in html
-        assert "97.5%" in html
         assert "Sebaran Hasil Pendampingan" in html
-        print("  [PASS] Dashboard BK menampilkan ringkasan model C4.5 dan evaluasi 40 data uji.")
+        print("  [PASS] Dashboard BK menampilkan ringkasan model C4.5.")
+
+        res_model = client.get('/bk/model')
+        assert res_model.status_code == 200
+        html_model = res_model.data.decode('utf-8')
+        assert "Latih Ulang Model C4.5" not in html_model
+        assert "Rumus Slovin" in html_model
+        print("  [PASS] Halaman Model BK menampilkan evaluasi Slovin tanpa tombol latih ulang.")
 
         # Halaman pohon & transparansi akar
         model_terbaru = LogModel.query.order_by(LogModel.created_at.desc()).first()
@@ -140,6 +146,7 @@ def test_ui_consistency():
         assert "data historis antarperiode belum tersedia" in html.lower()
         # Verifikasi tidak ada nama siswa
         siswa_sampel = Siswa.query.first()
+        assert siswa_sampel is not None, "Tidak ada data di database. Jalankan seed terlebih dahulu."
         assert siswa_sampel.nama not in html, "Privasi bocor: Nama siswa muncul di dashboard kepsek!"
         print("  [PASS] Dashboard Kepala Sekolah menampilkan data agregat, ketiadaan tren palsu, dan privasi terjaga.")
 

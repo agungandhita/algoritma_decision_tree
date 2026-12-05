@@ -60,7 +60,14 @@ def prediksikan_penilaian(penilaian: Penilaian, user_id: str | None = None) -> N
 
     try:
         clf = None
-        if model_terbaru.pohon_json:
+        model_path = os.path.join(current_app.root_path, 'static', 'models', f'{model_terbaru.versi_model}.joblib')
+        if os.path.exists(model_path):
+            try:
+                clf = joblib.load(model_path)
+            except Exception:
+                clf = None
+
+        if not clf and model_terbaru.pohon_json:
             try:
                 tree_dict = json.loads(model_terbaru.pohon_json)
                 clf = C45Classifier.dari_dict(tree_dict, versi_model=model_terbaru.versi_model)
@@ -71,10 +78,18 @@ def prediksikan_penilaian(penilaian: Penilaian, user_id: str | None = None) -> N
             penilaian_berlabel = Penilaian.query.filter(Penilaian.label.isnot(None)).all()
             if len(penilaian_berlabel) < 5:
                 return
-            data_latih, _, _ = siapkan_dataset(penilaian_berlabel, test_size=0.2, random_state=42, target_angkatan_uji=2025)
+            data_latih, _, _ = siapkan_dataset(
+                penilaian_berlabel,
+                random_state=42,
+                target_angkatan_uji=2025,
+                n_latih_slovin=N_LATIH_SLOVIN,
+                n_uji_slovin=N_UJI_SLOVIN,
+            )
             clf = C45Classifier(min_samples_split=2, max_depth=10)
             clf.fit(data_latih, FITUR, versi_model=model_terbaru.versi_model)
             model_terbaru.pohon_json = json.dumps(clf.pohon_ke_dict())
+            os.makedirs(os.path.dirname(model_path), exist_ok=True)
+            joblib.dump(clf, model_path)
             db.session.flush()
 
         row = {
@@ -816,131 +831,6 @@ def model_index():
         param_split_dict=param_split_dict
     )
 
-
-@bk_bp.route('/model/latih', methods=['POST'])
-@guru_bk_required
-def model_latih():
-    penilaian_list = Penilaian.query.filter(Penilaian.label.isnot(None)).all()
-
-    if len(penilaian_list) < 5:
-        flash(f'Jumlah data berlabel tidak cukup ({len(penilaian_list)}). Butuh minimal 5 data untuk melatih model.', 'danger')
-        return redirect(url_for('bk.model_index'))
-
-    try:
-        # Pembagian data menggunakan Rumus Slovin (e=5%):
-        # N=200 → n_latih=134 (Slovin), n_uji=61 (sisa 66 dikurangi 5 simulasi Bab 3)
-        # Data uji diambil dari Angkatan 2025 secara prioritas
-        data_latih, data_uji, lap = siapkan_dataset(
-            penilaian_list,
-            random_state=42,
-            target_angkatan_uji=2025,
-            n_latih_slovin=N_LATIH_SLOVIN,
-            n_uji_slovin=N_UJI_SLOVIN,
-        )
-    except (ValueError, RuntimeError) as e:
-        flash(f'Gagal membagi data latih dan uji: {e!s}', 'danger')
-        return redirect(url_for('bk.model_index'))
-
-    versi = f"v{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-
-    # Latih model C4.5 pada data latih (Slovin 134)
-    clf = C45Classifier(min_samples_split=2, max_depth=10)
-    clf.fit(data_latih, FITUR, versi_model=versi)
-
-    # Simpan model ke file .joblib untuk persistensi dan inspeksi offline
-    models_dir = os.path.join(current_app.root_path, 'static', 'models')
-    os.makedirs(models_dir, exist_ok=True)
-    model_path = os.path.join(models_dir, f'{versi}.joblib')
-    joblib.dump(clf, model_path)
-
-    # Evaluasi pada data uji (61 dari Angkatan 2025)
-    y_true = [d['label'] for d in data_uji]
-    preds = clf.predict(data_uji)
-    y_pred = [p[0] for p in preds]
-
-    metrik = C45Classifier.evaluasi(y_true, y_pred)
-
-    # Rincian Data Uji (confusion matrix per siswa)
-    detail_uji = []
-    for i, d in enumerate(data_uji, start=1):
-        pred, path, conf = clf.predict_one(d)
-        is_benar = (pred == d['label'])
-        detail_uji.append({
-            'no': i,
-            'kode_siswa': d.get('kode_siswa', '-'),
-            'kelas': d.get('kelas', '-'),
-            'angkatan': d.get('angkatan', 2025),
-            'IS': d.get('Interaksi Sosial', '-'),
-            'RE': d.get('Regulasi Emosi', '-'),
-            'EM': d.get('Empati', '-'),
-            'KS': d.get('Kerja Sama', '-'),
-            'label_aktual': d['label'],
-            'prediksi': pred,
-            'kepercayaan': conf,
-            'is_benar': is_benar,
-            'path_aturan': path
-        })
-
-    # Simpan Aturan JIKA-MAKA ke tabel
-    for r in clf.aturan:
-        aturan = AturanC45(
-            versi_model=versi,
-            no_aturan=r['no_aturan'],
-            kondisi=r['kondisi'],
-            prediksi=r['prediksi'],
-            support=r['support'],
-            confidence=r['confidence']
-        )
-        db.session.add(aturan)
-
-    # Simpan Log Model ke database
-    dilatih_oleh_id = getattr(current_user, 'id', None)
-    log = LogModel(
-        versi_model=versi,
-        n_latih=len(data_latih),
-        n_uji=len(data_uji),
-        angkatan_uji=lap.get('target_angkatan_uji') or 2025,
-        akurasi=metrik['akurasi'],
-        presisi=metrik['presisi'],
-        recall=metrik['recall'],
-        f1_score=metrik['f1_score'],
-        confusion_matrix=json.dumps(metrik['confusion_matrix']),
-        metrik_detail=json.dumps(metrik),
-        pohon_json=json.dumps(clf.pohon_ke_dict()),
-        n_aturan=len(clf.aturan),
-        kedalaman_pohon=clf.depth(),
-        versi_algoritma="C4.5 (Quinlan, 1993)",
-        dist_latih=json.dumps(lap.get('dist_latih', {})),
-        dist_uji=json.dumps(lap.get('dist_uji', {})),
-        fitur_masukan=json.dumps(FITUR),
-        parameter_split=json.dumps({
-            'metode': 'Rumus Slovin (e=5%)',
-            'n_latih': N_LATIH_SLOVIN,
-            'n_uji': N_UJI_SLOVIN,
-            'random_state': 42,
-            'stratified': True,
-            'target_angkatan_uji': 2025,
-            'file_model': f'{versi}.joblib'
-        }),
-        detail_data_uji=json.dumps(detail_uji),
-        dilatih_oleh=dilatih_oleh_id
-    )
-    db.session.add(log)
-    db.session.commit()
-
-    flash(
-        f'Model C4.5 ({versi}) berhasil dilatih! '
-        f'Data Latih: {len(data_latih)} (Slovin), Data Uji Angkatan 2025: {len(data_uji)}. '
-        f'Akurasi: {metrik["akurasi"]*100:.1f}%, Presisi: {metrik["presisi"]*100:.1f}%, '
-        f'Recall: {metrik["recall"]*100:.1f}%, F1-Score: {metrik["f1_score"]*100:.1f}%. '
-        f'{len(clf.aturan)} Aturan JIKA-MAKA terbentuk. File model: {versi}.joblib',
-        'success'
-    )
-    return redirect(url_for('bk.model_index'))
-
-
-@bk_bp.route('/model/<versi>/pohon')
-@guru_bk_required
 def model_pohon(versi):
     log = LogModel.query.filter_by(versi_model=versi).first_or_404()
     tree_dict = {}
@@ -959,7 +849,13 @@ def model_pohon(versi):
     if not tree_dict:
         penilaian_list = Penilaian.query.filter(Penilaian.label.isnot(None)).all()
         if penilaian_list and len(penilaian_list) >= 5:
-            data_latih, _, _ = siapkan_dataset(penilaian_list, test_size=0.2, random_state=42, target_angkatan_uji=2025)
+            data_latih, _, _ = siapkan_dataset(
+                penilaian_list,
+                random_state=42,
+                target_angkatan_uji=2025,
+                n_latih_slovin=N_LATIH_SLOVIN,
+                n_uji_slovin=N_UJI_SLOVIN,
+            )
             clf = C45Classifier(min_samples_split=2, max_depth=10)
             clf.fit(data_latih, FITUR, versi_model=versi)
             tree_dict = clf.pohon_ke_dict()
@@ -971,7 +867,13 @@ def model_pohon(versi):
     penilaian_list = Penilaian.query.filter(Penilaian.label.isnot(None)).all()
     if penilaian_list and len(penilaian_list) >= 5:
         try:
-            data_latih, _, _ = siapkan_dataset(penilaian_list, test_size=0.2, random_state=42, target_angkatan_uji=2025)
+            data_latih, _, _ = siapkan_dataset(
+                penilaian_list,
+                random_state=42,
+                target_angkatan_uji=2025,
+                n_latih_slovin=N_LATIH_SLOVIN,
+                n_uji_slovin=N_UJI_SLOVIN,
+            )
             tabel_akar = C45Classifier.hitung_perhitungan_simpul_akar(data_latih, FITUR)
         except Exception as e:
             current_app.logger.warning(f"Gagal hitung tabel akar: {e}")
@@ -1027,9 +929,16 @@ def klasifikasi_jalankan():
         flash('Belum ada model C4.5 yang dilatih. Silakan latih model terlebih dahulu.', 'warning')
         return redirect(url_for('bk.model_index'))
 
-    # Muat classifier langsung dari model tersimpan (pohon_json) tanpa pelatihan ulang dinamis
+    # Muat classifier dari file .joblib atau pohon_json tersimpan
     clf = None
-    if model_terbaru.pohon_json:
+    model_path = os.path.join(current_app.root_path, 'static', 'models', f'{model_terbaru.versi_model}.joblib')
+    if os.path.exists(model_path):
+        try:
+            clf = joblib.load(model_path)
+        except Exception:
+            clf = None
+
+    if not clf and model_terbaru.pohon_json:
         try:
             tree_dict = json.loads(model_terbaru.pohon_json)
             clf = C45Classifier.dari_dict(tree_dict, versi_model=model_terbaru.versi_model)
@@ -1042,13 +951,21 @@ def klasifikasi_jalankan():
             flash(f'Jumlah data berlabel tidak cukup ({len(penilaian_berlabel)}) untuk membangun model klasifikasi. Minimal 5 data berlabel diperlukan.', 'danger')
             return redirect(url_for('bk.model_index'))
         try:
-            data_latih, _, _ = siapkan_dataset(penilaian_berlabel, test_size=0.2, random_state=42, target_angkatan_uji=2025)
+            data_latih, _, _ = siapkan_dataset(
+                penilaian_berlabel,
+                random_state=42,
+                target_angkatan_uji=2025,
+                n_latih_slovin=N_LATIH_SLOVIN,
+                n_uji_slovin=N_UJI_SLOVIN,
+            )
         except (ValueError, RuntimeError) as e:
             flash(f'Gagal membangun data latih: {e!s}', 'danger')
             return redirect(url_for('bk.model_index'))
         clf = C45Classifier(min_samples_split=2, max_depth=10)
         clf.fit(data_latih, FITUR, versi_model=model_terbaru.versi_model)
         model_terbaru.pohon_json = json.dumps(clf.pohon_ke_dict())
+        os.makedirs(os.path.dirname(model_path), exist_ok=True)
+        joblib.dump(clf, model_path)
         db.session.commit()
 
     penilaian_target = Penilaian.query.filter_by(periode=periode).all() if periode else Penilaian.query.all()

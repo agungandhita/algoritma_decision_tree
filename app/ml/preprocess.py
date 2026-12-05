@@ -208,6 +208,36 @@ def siapkan_dataset(
                 data_latih = [kandidat_latih[i] for i in idx_latih_final]
             else:
                 data_latih = kandidat_latih
+        elif len(dataset_target) > 0:
+            # Jika data angkatan target < n_uji, ambil semua data angkatan target
+            # lalu lengkapi kekurangannya dari angkatan sebelumnya (yang belum dipakai)
+            pakai_angkatan_target = True
+            kekurangan = n_uji - len(dataset_target)
+            dataset_sebelumnya = sorted(
+                dataset_lain,
+                key=lambda d: (d.get('angkatan') or 0),
+                reverse=True
+            )
+            tambahan_uji = dataset_sebelumnya[:kekurangan]
+            sisa_latih = dataset_sebelumnya[kekurangan:]
+            data_uji = dataset_target + tambahan_uji
+
+            if len(sisa_latih) > n_latih_slovin:
+                labels_latih = [d[LABEL_COL] for d in sisa_latih]
+                counts_latih = Counter(labels_latih)
+                bisa_stratify_latih = all(c >= 2 for c in counts_latih.values()) and len(counts_latih) > 1
+                idx_kl = list(range(len(sisa_latih)))
+                if bisa_stratify_latih:
+                    _, idx_latih_final = train_test_split(
+                        idx_kl, test_size=n_latih_slovin, random_state=random_state, stratify=labels_latih
+                    )
+                else:
+                    _, idx_latih_final = train_test_split(
+                        idx_kl, test_size=n_latih_slovin, random_state=random_state
+                    )
+                data_latih = [sisa_latih[i] for i in idx_latih_final]
+            else:
+                data_latih = sisa_latih
 
     if not pakai_angkatan_target:
         labels = [d[LABEL_COL] for d in dataset]

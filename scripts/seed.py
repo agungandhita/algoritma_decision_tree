@@ -17,10 +17,11 @@ from typing import Any
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
+import joblib
 import openpyxl
 
 from app.ml.c45 import C45Classifier
-from app.ml.preprocess import FITUR, siapkan_dataset
+from app.ml.preprocess import FITUR, N_LATIH_SLOVIN, N_UJI_SLOVIN, siapkan_dataset
 from app.models import (
     AturanC45,
     AuditTrail,
@@ -72,108 +73,50 @@ def seed():
         db.session.execute(db.text("SET FOREIGN_KEY_CHECKS = 1;"))
         db.session.commit()
 
-        # 3. Master Periode
-        print("3. Membuat master periode...")
+        # 3. Master Periode (Perhitungan per tahun pada akhir semester)
+        print("3. Membuat master periode akhir semester...")
         daftar_periode = [
-            # Baseline & historis semester
             {
-                'kode_periode': '2024-01',
-                'nama_periode': 'Januari 2024 (Semester Genap 2023/2024)',
-                'bulan': 1, 'tahun': 2024, 'tahun_ajaran': '2023/2024', 'semester': 'Genap',
+                'kode_periode': '2023-12',
+                'nama_periode': 'Akhir Semester Ganjil 2023/2024 (Desember 2023)',
+                'bulan': 12, 'tahun': 2023, 'tahun_ajaran': '2023/2024', 'semester': 'Ganjil',
+                'tanggal_mulai': date(2023, 7, 1), 'tanggal_selesai': date(2023, 12, 31),
+                'is_active': False, 'deskripsi': 'Evaluasi akhir semester tahun 2023'
+            },
+            {
+                'kode_periode': '2024-06',
+                'nama_periode': 'Akhir Semester Genap 2023/2024 (Juni 2024)',
+                'bulan': 6, 'tahun': 2024, 'tahun_ajaran': '2023/2024', 'semester': 'Genap',
                 'tanggal_mulai': date(2024, 1, 1), 'tanggal_selesai': date(2024, 6, 30),
-                'is_active': False, 'deskripsi': 'Periode baseline data penelitian awal SMK Plus Khoiriyah Hasyim'
+                'is_active': False, 'deskripsi': 'Evaluasi akhir semester genap 2024'
             },
             {
-                'kode_periode': '2024-07',
-                'nama_periode': 'Juli 2024 (Semester Ganjil 2024/2025)',
-                'bulan': 7, 'tahun': 2024, 'tahun_ajaran': '2024/2025', 'semester': 'Ganjil',
+                'kode_periode': '2024-12',
+                'nama_periode': 'Akhir Semester Ganjil 2024/2025 (Desember 2024)',
+                'bulan': 12, 'tahun': 2024, 'tahun_ajaran': '2024/2025', 'semester': 'Ganjil',
                 'tanggal_mulai': date(2024, 7, 1), 'tanggal_selesai': date(2024, 12, 31),
-                'is_active': False, 'deskripsi': 'Periode pemantauan semester ganjil'
+                'is_active': False, 'deskripsi': 'Evaluasi akhir semester ganjil 2024'
             },
             {
-                'kode_periode': '2025-01',
-                'nama_periode': 'Januari 2025 (Semester Genap 2024/2025)',
-                'bulan': 1, 'tahun': 2025, 'tahun_ajaran': '2024/2025', 'semester': 'Genap',
+                'kode_periode': '2025-06',
+                'nama_periode': 'Akhir Semester Genap 2024/2025 (Juni 2025)',
+                'bulan': 6, 'tahun': 2025, 'tahun_ajaran': '2024/2025', 'semester': 'Genap',
                 'tanggal_mulai': date(2025, 1, 1), 'tanggal_selesai': date(2025, 6, 30),
-                'is_active': False, 'deskripsi': 'Periode pemantauan semester genap'
+                'is_active': True, 'deskripsi': 'Evaluasi akhir semester genap tahun 2025'
             },
             {
-                'kode_periode': '2025-07',
-                'nama_periode': 'Juli 2025 (Semester Ganjil 2025/2026)',
-                'bulan': 7, 'tahun': 2025, 'tahun_ajaran': '2025/2026', 'semester': 'Ganjil',
+                'kode_periode': '2025-12',
+                'nama_periode': 'Akhir Semester Ganjil 2025/2026 (Desember 2025)',
+                'bulan': 12, 'tahun': 2025, 'tahun_ajaran': '2025/2026', 'semester': 'Ganjil',
                 'tanggal_mulai': date(2025, 7, 1), 'tanggal_selesai': date(2025, 12, 31),
-                'is_active': False, 'deskripsi': 'Periode pemantauan semester ganjil'
+                'is_active': True, 'deskripsi': 'Periode perhitungan utama tahun 2025 (data uji Angkatan 2025)'
             },
             {
-                'kode_periode': '2026-01',
-                'nama_periode': 'Januari 2026 (Semester Genap 2025/2026)',
-                'bulan': 1, 'tahun': 2026, 'tahun_ajaran': '2025/2026', 'semester': 'Genap',
+                'kode_periode': '2026-06',
+                'nama_periode': 'Akhir Semester Genap 2025/2026 (Juni 2026)',
+                'bulan': 6, 'tahun': 2026, 'tahun_ajaran': '2025/2026', 'semester': 'Genap',
                 'tanggal_mulai': date(2026, 1, 1), 'tanggal_selesai': date(2026, 6, 30),
-                'is_active': False, 'deskripsi': 'Periode pemantauan semester genap'
-            },
-            {
-                'kode_periode': '2026-07',
-                'nama_periode': 'Juli 2026 (Semester Ganjil 2026/2027)',
-                'bulan': 7, 'tahun': 2026, 'tahun_ajaran': '2026/2027', 'semester': 'Ganjil',
-                'tanggal_mulai': date(2026, 7, 1), 'tanggal_selesai': date(2026, 12, 31),
-                'is_active': False, 'deskripsi': 'Periode transisi tahun ajaran'
-            },
-            # 6 Periode Penelitian Aktif Skripsi (Agustus 2026 - Januari 2027)
-            {
-                'kode_periode': '2026-08',
-                'nama_periode': 'Agustus 2026 (Periode Penelitian Siklus 1)',
-                'bulan': 8, 'tahun': 2026, 'tahun_ajaran': '2026/2027', 'semester': 'Ganjil',
-                'tanggal_mulai': date(2026, 8, 1), 'tanggal_selesai': date(2026, 8, 31),
-                'is_active': True, 'deskripsi': 'Siklus 1 monitoring kebutuhan pendampingan sosial-emosional'
-            },
-            {
-                'kode_periode': '2026-09',
-                'nama_periode': 'September 2026 (Periode Penelitian Siklus 2)',
-                'bulan': 9, 'tahun': 2026, 'tahun_ajaran': '2026/2027', 'semester': 'Ganjil',
-                'tanggal_mulai': date(2026, 9, 1), 'tanggal_selesai': date(2026, 9, 30),
-                'is_active': True, 'deskripsi': 'Siklus 2 monitoring kebutuhan pendampingan sosial-emosional'
-            },
-            {
-                'kode_periode': '2026-10',
-                'nama_periode': 'Oktober 2026 (Periode Penelitian Siklus 3)',
-                'bulan': 10, 'tahun': 2026, 'tahun_ajaran': '2026/2027', 'semester': 'Ganjil',
-                'tanggal_mulai': date(2026, 10, 1), 'tanggal_selesai': date(2026, 10, 31),
-                'is_active': True, 'deskripsi': 'Siklus 3 monitoring kebutuhan pendampingan sosial-emosional'
-            },
-            {
-                'kode_periode': '2026-11',
-                'nama_periode': 'November 2026 (Periode Penelitian Siklus 4)',
-                'bulan': 11, 'tahun': 2026, 'tahun_ajaran': '2026/2027', 'semester': 'Ganjil',
-                'tanggal_mulai': date(2026, 11, 1), 'tanggal_selesai': date(2026, 11, 30),
-                'is_active': True, 'deskripsi': 'Siklus 4 monitoring kebutuhan pendampingan sosial-emosional'
-            },
-            {
-                'kode_periode': '2026-12',
-                'nama_periode': 'Desember 2026 (Periode Penelitian Siklus 5)',
-                'bulan': 12, 'tahun': 2026, 'tahun_ajaran': '2026/2027', 'semester': 'Ganjil',
-                'tanggal_mulai': date(2026, 12, 1), 'tanggal_selesai': date(2026, 12, 31),
-                'is_active': True, 'deskripsi': 'Siklus 5 monitoring kebutuhan pendampingan sosial-emosional'
-            },
-            {
-                'kode_periode': '2027-01',
-                'nama_periode': 'Januari 2027 (Periode Penelitian Siklus 4)',
-                'bulan': 1, 'tahun': 2027, 'tahun_ajaran': '2026/2027', 'semester': 'Genap',
-                'tanggal_mulai': date(2027, 1, 1), 'tanggal_selesai': date(2027, 1, 31),
-                'is_active': True, 'deskripsi': 'Siklus 4 monitoring kebutuhan pendampingan sosial-emosional'
-            },
-            {
-                'kode_periode': '2027-02',
-                'nama_periode': 'Februari 2027 (Periode Penelitian Siklus 5)',
-                'bulan': 2, 'tahun': 2027, 'tahun_ajaran': '2026/2027', 'semester': 'Genap',
-                'tanggal_mulai': date(2027, 2, 1), 'tanggal_selesai': date(2027, 2, 28),
-                'is_active': True, 'deskripsi': 'Siklus 5 monitoring kebutuhan pendampingan sosial-emosional'
-            },
-            {
-                'kode_periode': '2027-03',
-                'nama_periode': 'Maret 2027 (Periode Penelitian Siklus 6)',
-                'bulan': 3, 'tahun': 2027, 'tahun_ajaran': '2026/2027', 'semester': 'Genap',
-                'tanggal_mulai': date(2027, 3, 1), 'tanggal_selesai': date(2027, 3, 31),
-                'is_active': True, 'deskripsi': 'Siklus 6 evaluasi akhir monitoring kebutuhan pendampingan sosial-emosional'
+                'is_active': True, 'deskripsi': 'Evaluasi akhir semester genap tahun 2026'
             },
         ]
 
@@ -358,8 +301,8 @@ def seed():
             penilaian = Penilaian(
                 siswa_id=siswa.id,
                 penilai_id=guru_bk.id,
-                periode_id=periode_map['2024-01'].id,
-                periode='2024-01',
+                periode_id=periode_map['2025-12'].id,
+                periode='2025-12',
                 IS1=IS1, IS2=IS2, IS3=IS3,
                 RE1=RE1, RE2=RE2, RE3=RE3,
                 EM1=EM1, EM2=EM2, EM3=EM3,
@@ -374,15 +317,24 @@ def seed():
         db.session.commit()
         print(f"   ✓ {no_siswa} data siswa & penilaian berhasil disimpan.")
 
-        # 7. Latih model C4.5 awal (stratified 80:20 dengan data uji Angkatan 2025)
-        print("7. Melatih model C4.5 awal (stratified 80:20, data uji Angkatan 2025)...")
+        # 7. Latih model C4.5 awal (Rumus Slovin e=5%: 134 latih, 61 uji Angkatan 2025)
+        print("7. Melatih model C4.5 awal (Slovin 134 latih : 61 uji Angkatan 2025)...")
         data_latih, data_uji, _lap = siapkan_dataset(
-            penilaian_list, test_size=0.2, random_state=42, target_angkatan_uji=2025
+            penilaian_list,
+            random_state=42,
+            target_angkatan_uji=2025,
+            n_latih_slovin=N_LATIH_SLOVIN,
+            n_uji_slovin=N_UJI_SLOVIN,
         )
 
-        versi = "v1.0-baseline"
+        versi = "v1.0-slovin"
         clf = C45Classifier(min_samples_split=2, max_depth=10)
         clf.fit(data_latih, FITUR, versi_model=versi)
+
+        # Simpan model ke ekstensi .joblib
+        models_dir = os.path.join(os.path.dirname(__file__), '..', 'app', 'static', 'models')
+        os.makedirs(models_dir, exist_ok=True)
+        joblib.dump(clf, os.path.join(models_dir, f'{versi}.joblib'))
 
         y_true = [d['label'] for d in data_uji]
         preds = clf.predict(data_uji)
@@ -447,7 +399,15 @@ def seed():
             dist_latih=json.dumps(_lap.get('dist_latih', {})),
             dist_uji=json.dumps(_lap.get('dist_uji', {})),
             fitur_masukan=json.dumps(FITUR),
-            parameter_split=json.dumps({'test_size': 0.2, 'random_state': 42, 'stratified': True, 'target_angkatan_uji': 2025}),
+            parameter_split=json.dumps({
+                'metode': 'Rumus Slovin (e=5%)',
+                'n_latih': N_LATIH_SLOVIN,
+                'n_uji': N_UJI_SLOVIN,
+                'random_state': 42,
+                'stratified': True,
+                'target_angkatan_uji': 2025,
+                'file_model': f'{versi}.joblib',
+            }),
             detail_data_uji=json.dumps(detail_uji),
             dilatih_oleh=guru_bk.id
         )
