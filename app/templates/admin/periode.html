@@ -65,7 +65,7 @@
         <tr>
           <td colspan="8" class="text-center py-4 text-muted">Belum ada master periode.</td>
         </tr>
-        {% endfor %}
+        {% endif %}
       </tbody>
     </table>
   </div>
@@ -82,42 +82,17 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <p class="text-muted small mb-3">Pilih Tahun Ajaran dan Semester. Sistem akan otomatis menentukan kode periode, nama periode, bulan, dan tahun.</p>
           <div class="mb-3">
-            <label class="form-label fw-semibold small">Kode Periode (Format YYYY-MM) <span class="text-danger">*</span></label>
-            <input type="text" name="kode_periode" class="form-control" placeholder="Contoh: 2026-07" required pattern="[0-9]{4}-[0-9]{2}">
-            <div class="form-text">Gunakan format tahun-bulan (misal: 2024-01).</div>
+            <label class="form-label fw-semibold small">Tahun Ajaran <span class="text-danger">*</span></label>
+            <input type="text" name="tahun_ajaran" class="form-control" placeholder="Contoh: 2025/2026" required>
           </div>
           <div class="mb-3">
-            <label class="form-label fw-semibold small">Nama Periode <span class="text-danger">*</span></label>
-            <input type="text" name="nama_periode" class="form-control" placeholder="Contoh: Juli 2026 (Semester Ganjil 2026/2027)" required>
-          </div>
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <label class="form-label fw-semibold small">Bulan (1-12) <span class="text-danger">*</span></label>
-              <select name="bulan" class="form-select" required>
-                {% set nama_bulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] %}
-                {% for b in range(1, 13) %}
-                  <option value="{{ b }}">{{ b }} - {{ nama_bulan[b] }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="col-6">
-              <label class="form-label fw-semibold small">Tahun <span class="text-danger">*</span></label>
-              <input type="number" name="tahun" class="form-control" value="2026" min="2020" max="2035" required>
-            </div>
-          </div>
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <label class="form-label fw-semibold small">Tahun Ajaran <span class="text-danger">*</span></label>
-              <input type="text" name="tahun_ajaran" class="form-control" placeholder="Contoh: 2026/2027" required>
-            </div>
-            <div class="col-6">
-              <label class="form-label fw-semibold small">Semester <span class="text-danger">*</span></label>
-              <select name="semester" class="form-select" required>
-                <option value="Ganjil">Ganjil</option>
-                <option value="Genap">Genap</option>
-              </select>
-            </div>
+            <label class="form-label fw-semibold small">Semester <span class="text-danger">*</span></label>
+            <select name="semester" class="form-select" required>
+              <option value="Ganjil">Ganjil</option>
+              <option value="Genap">Genap</option>
+            </select>
           </div>
           <div class="mb-3">
             <label class="form-label fw-semibold small">Deskripsi (Opsional)</label>
@@ -133,4 +108,3 @@
   </div>
 </div>
 {% endblock %}
-

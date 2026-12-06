@@ -1,10 +1,21 @@
 {% extends 'base.html' %}
-{% block title %}Detail Siswa {{ siswa.kode_siswa }}{% endblock %}
+
+{% block title %}
+Detail Siswa {% call display_siswa_nama(siswa, ["admin", "guru_bk", "wali_kelas"]) %}{% endcall %}
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
+{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <div>
-    <h4 class="fw-bold text-dark mb-1">Informasi Siswa: {{ siswa.kode_siswa }}</h4>
+    <h4 class="fw-bold text-dark mb-1">Informasi Siswa: {% if current_user.is_authenticated and current_user.peran != "kepala_sekolah" %}{% call display_siswa_nama(siswa, ["admin", "guru_bk", "wali_kelas"]) %}{% endcall %}{% endif %}</h4>
     <p class="text-muted small mb-0">Kelas: <strong>{{ siswa.kelas }}</strong> | Mode Tinjauan Wali Kelas (Hanya Baca / Read-Only).</p>
   </div>
   <a href="{{ url_for('walikelas.siswa_list') }}" class="btn btn-outline-secondary btn-sm">
@@ -97,5 +108,14 @@
     </div>
   </div>
 </div>
+
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
 {% endblock %}
 

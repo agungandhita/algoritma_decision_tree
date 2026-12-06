@@ -271,7 +271,15 @@ def run_tests():
     # ─────────────────────────────────────────────────────────────────────────
     # 6. PENGUJIAN KEAMANAN LAINNYA
     # ─────────────────────────────────────────────────────────────────────────
-    print("\n--- 6. Uji Keamanan Tambahan (Open Redirect, Upload, Error Pages) ---")
+    print("\n# UJI PRIVASI: Kepala Sekolah DILARANG Melihat Nama Siswa di Daftar Penilaian
+    login_as('kepsek', 'KS123456!')
+    res_ks_penilaian = client.get('/kepsek/penilaian')
+    assert res_kpen.status_code == 200  # sudah dicek di atas
+    html_kp = res_ks_penilaian.data.decode('utf-8')
+    # Pastikan nama siswa tidak muncul di halaman Kepala Sekolah
+    siswa_sampel = Siswa.query.first()
+    assert siswa_sampel.nama not in html_kp, "Privasi bocor: Nama siswa muncul di dashboard kepsek!"
+    print(f"  [PASS] Hak Akses Privasi: Nama siswa DIBLOKIR di halaman penilaian Kepsek")\n--- 6. Uji Keamanan Tambahan (Open Redirect, Upload, Error Pages) ---")
 
     # A. Open Redirect Protection
     res_red1 = client.post('/auth/login?next=https://evil-attacker.com', data={'username': 'admin', 'password': 'Admin123!'})

@@ -36,7 +36,8 @@ kepsek_bp = Blueprint('kepsek', __name__)
 @kepsek_bp.route('/dashboard')
 @kepsek_required
 def dashboard():
-    daftar_master_periode = Periode.query.order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()
+    # Hanya periode aktif
+    daftar_master_periode = Periode.query.filter_by(is_active=True).order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()
     daftar_periode = [p.kode_periode for p in daftar_master_periode]
     periode_terpilih = request.args.get('periode', daftar_periode[0] if daftar_periode else '')
 
@@ -139,7 +140,8 @@ def catatan_list():
 @kepsek_bp.route('/laporan')
 @kepsek_required
 def laporan_index():
-    daftar_periode = [r[0] for r in db.session.query(Penilaian.periode).distinct().order_by(Penilaian.periode.desc()).all() if r[0]]
+    # Hanya periode aktif
+    daftar_periode = [p.kode_periode for p in Periode.query.filter_by(is_active=True).order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()]
     daftar_kelas = [r[0] for r in db.session.query(Siswa.kelas).distinct().order_by(Siswa.kelas).all() if r[0]]
     daftar_angkatan = [r[0] for r in db.session.query(Siswa.angkatan).distinct().order_by(Siswa.angkatan.desc()).all() if r[0]]
     return render_template('kepsek/laporan.html', daftar_periode=daftar_periode, daftar_kelas=daftar_kelas, daftar_angkatan=daftar_angkatan)
@@ -292,7 +294,8 @@ def penilaian_list():
 
     pagination = query.order_by(Siswa.kode_siswa.asc(), Penilaian.periode.desc()).paginate(page=page, per_page=20, error_out=False)
 
-    daftar_periode = [r[0] for r in db.session.query(Penilaian.periode).distinct().order_by(Penilaian.periode.desc()).all() if r[0]]
+    # Hanya periode aktif
+    daftar_periode = [p.kode_periode for p in Periode.query.filter_by(is_active=True).order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()]
     daftar_kelas = [r[0] for r in db.session.query(Siswa.kelas).distinct().order_by(Siswa.kelas).all() if r[0]]
     daftar_angkatan = [r[0] for r in db.session.query(Siswa.angkatan).distinct().order_by(Siswa.angkatan.desc()).all() if r[0]]
 

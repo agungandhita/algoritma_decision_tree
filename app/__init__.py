@@ -1,6 +1,6 @@
 import os
 
-from flask import Flask
+from flask import Flask, current_app
 from flask_login import LoginManager
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect
@@ -106,7 +106,7 @@ def create_app(config_name='default'):
         return redirect(mapping.get(peran, url_for('auth.login')))
 
     # pyrefly: ignore[bad-argument-type]
-    app.jinja_env.globals.update(_redirect_by_role=_redirect_by_role)
+    app.jinja_env.globals.update(_redirect_by_role=_redirect_by_role, os=os, current_app=current_app)
 
     # Context processor: inject peran ke semua template
     @app.context_processor

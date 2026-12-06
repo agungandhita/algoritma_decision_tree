@@ -218,7 +218,8 @@ def penilaian_list():
 
     pagination = query.order_by(Penilaian.periode.desc(), Siswa.kode_siswa.asc()).paginate(page=page, per_page=20, error_out=False)
 
-    daftar_master_periode = Periode.query.order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()
+    # Hanya periode aktif yang ditampilkan di dropdown
+    daftar_master_periode = Periode.query.filter_by(is_active=True).order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()
     daftar_periode = [p.kode_periode for p in daftar_master_periode]
     daftar_tahun_ajaran = [r[0] for r in db.session.query(Periode.tahun_ajaran).distinct().order_by(Periode.tahun_ajaran.desc()).all() if r[0]]
     daftar_kelas = [r[0] for r in db.session.query(Siswa.kelas).distinct().order_by(Siswa.kelas).all() if r[0]]
@@ -294,8 +295,9 @@ def penilaian_template():
 @bk_bp.route('/penilaian/import', methods=['GET', 'POST'])
 @guru_bk_required
 def penilaian_import():
-    daftar_master_periode = Periode.query.order_by(Periode.is_active.desc(), Periode.tahun.desc(), Periode.bulan.desc()).all()
-    periode_aktif = Periode.query.filter_by(is_active=True).first() or (daftar_master_periode[0] if daftar_master_periode else None)
+    # Hanya periode aktif untuk impor
+    daftar_master_periode = Periode.query.filter_by(is_active=True).order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()
+    periode_aktif = daftar_master_periode[0] if daftar_master_periode else None
 
     if request.method == 'POST':
         if 'berkas' not in request.files:
@@ -518,8 +520,9 @@ def penilaian_import():
 @guru_bk_required
 def penilaian_tambah():
     daftar_siswa = Siswa.query.filter_by(is_active=True).order_by(Siswa.kode_siswa).all()
-    daftar_master_periode = Periode.query.order_by(Periode.is_active.desc(), Periode.tahun.desc(), Periode.bulan.desc()).all()
-    periode_aktif = Periode.query.filter_by(is_active=True).first() or (daftar_master_periode[0] if daftar_master_periode else None)
+    # Hanya periode aktif untuk form tambah
+    daftar_master_periode = Periode.query.filter_by(is_active=True).order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()
+    periode_aktif = daftar_master_periode[0] if daftar_master_periode else None
 
     if request.method == 'POST':
         siswa_id = request.form.get('siswa_id', '').strip()
@@ -831,7 +834,10 @@ def model_index():
         param_split_dict=param_split_dict
     )
 
+@bk_bp.route('/model/<versi>/pohon')
+@guru_bk_required
 def model_pohon(versi):
+
     log = LogModel.query.filter_by(versi_model=versi).first_or_404()
     tree_dict = {}
     tree_text = ""
@@ -895,6 +901,154 @@ def model_aturan(versi):
     log = LogModel.query.filter_by(versi_model=versi).first()
     return render_template('bk/aturan.html', versi=versi, daftar_aturan=daftar_aturan, log=log)
 
+
+# ── Model C4.5 & Pelatihan ──────────────────────────────────────────────────
+@bk_bp.route('/model/latih', methods=['POST'])
+@guru_bk_required
+def model_latih():
+    # Latih model C4.5 jika sudah ada data berlabel sufficient
+    penilaian_list = Penilaian.query.filter(Penilaian.label.isnot(None)).all()
+    
+    if len(penilaian_list) < 5:
+        flash(f'Jumlah data berlabel tidak cukup ({len(penilaian_list)}). Butuh minimal 5 data untuk melatih model.', 'danger')
+        return redirect(url_for('bk.model_index'))
+    
+    try:
+        # Pembagian data menggunakan Rumus Slovin (e=5%):
+        # N=200 → n_latih=134 (Slovin), n_uji=61 (sisa 66 dikurangi 5 simulasi Bab 3)
+        # Data uji diambil dari Angkatan 2025 secara prioritas
+        data_latih, data_uji, lap = siapkan_dataset(
+            penilaian_list,
+            random_state=42,
+            target_angkatan_uji=2025,
+            n_latih_slovin=N_LATIH_SLOVIN,
+            n_uji_slovin=N_UJI_SLOVIN,
+        )
+    except (ValueError, RuntimeError) as e:
+        flash(f'Gagal membagi data latih dan uji: {e!s}', 'danger')
+        return redirect(url_for('bk.model_index'))
+    
+    from datetime import datetime
+    versi = f"v{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    
+    # Latih model C4.5 pada data latih (Slovin 134)
+    clf = C45Classifier(min_samples_split=2, max_depth=10)
+    clf.fit(data_latih, FITUR, versi_model=versi)
+    
+    # Simpan model ke file .joblib untuk persistensi dan inspeksi offline
+    models_dir = os.path.join(current_app.root_path, 'static', 'models')
+    os.makedirs(models_dir, exist_ok=True)
+    model_path = os.path.join(models_dir, f'{versi}.joblib')
+    joblib.dump(clf, model_path)
+    
+    # Evaluasi pada data uji (61 dari Angkatan 2025)
+    y_true = [d['label'] for d in data_uji]
+    preds = clf.predict(data_uji)
+    y_pred = [p[0] for p in preds]
+    
+    metrik = C45Classifier.evaluasi(y_true, y_pred)
+    
+    # Rincian Data Uji (confusion matrix per siswa)
+    detail_uji = []
+    for i, d in enumerate(data_uji, start=1):
+        pred, path, conf = clf.predict_one(d)
+        is_benar = (pred == d['label'])
+        detail_uji.append({
+            'no': i,
+            'kode_siswa': d.get('kode_siswa', '-'),
+            'kelas': d.get('kelas', '-'),
+            'angkatan': d.get('angkatan', 2025),
+            'IS': d.get('Interaksi Sosial', '-'),
+            'RE': d.get('Regulasi Emosi', '-'),
+            'EM': d.get('Empati', '-'),
+            'KS': d.get('Kerja Sama', '-'),
+            'label_aktual': d['label'],
+            'prediksi': pred,
+            'kepercayaan': conf,
+            'is_benar': is_benar,
+            'path_aturan': path
+        })
+    
+    # Simpan Aturan JIKA-MAKA ke tabel
+    for r in clf.aturan:
+        aturan = AturanC45(
+            versi_model=versi,
+            no_aturan=r['no_aturan'],
+            kondisi=r['kondisi'],
+            prediksi=r['prediksi'],
+            support=r['support'],
+            confidence=r['confidence']
+        )
+        db.session.add(aturan)
+    
+    # Simpan Log Model ke database
+    from datetime import datetime
+    dilatih_oleh_id = getattr(current_user, 'id', None)
+    log = LogModel(
+        versi_model=versi,
+        n_latih=len(data_latih),
+        n_uji=len(data_uji),
+        angkatan_uji=lap.get('target_angkatan_uji') or 2025,
+        akurasi=metrik['akurasi'],
+        presisi=metrik['presisi'],
+        recall=metrik['recall'],
+        f1_score=metrik['f1_score'],
+        confusion_matrix=json.dumps(metrik['confusion_matrix']),
+        metrik_detail=json.dumps(metrik),
+        pohon_json=json.dumps(clf.pohon_ke_dict()),
+        n_aturan=len(clf.aturan),
+        kedalaman_pohon=clf.depth(),
+        versi_algoritma="C4.5 (Quinlan, 1993)",
+        dist_latih=json.dumps(lap.get('dist_latih', {})),
+        dist_uji=json.dumps(lap.get('dist_uji', {})),
+        fitur_masukan=json.dumps(FITUR),
+        parameter_split=json.dumps({
+            'metode': 'Rumus Slovin (e=5%)',
+            'n_latih': N_LATIH_SLOVIN,
+            'n_uji': N_UJI_SLOVIN,
+            'random_state': 42,
+            'stratified': True,
+            'target_angkatan_uji': 2025,
+            'file_model': f'{versi}.joblib'
+        }),
+        detail_data_uji=json.dumps(detail_uji),
+        dilatih_oleh=dilatih_oleh_id
+    )
+    db.session.add(log)
+    db.session.commit()
+    
+    flash(
+        f'Model C4.5 ({versi}) berhasil dilatih! '
+        f'Data Latih: {len(data_latih)} (Slovin), Data Uji Angkatan 2025: {len(data_uji)}. '
+        f'Akurasi: {metrik["akurasi"]*100:.1f}%, Presisi: {metrik["presisi"]*100:.1f}%, '
+        f'Recall: {metrik["recall"]*100:.1f}%, F1-Score: {metrik["f1_score"]*100:.1f}%. '
+        f'{len(clf.aturan)} Aturan JIKA-MAKA terbentuk. File model: {versi}.joblib',
+        'success'
+    )
+    return redirect(url_for('bk.model_index'))
+
+
+# Route Unduh Model .joblib (hanya untuk download file)
+@bk_bp.route('/model/<versi>/download')
+@guru_bk_required
+def download_model(versi):
+    # Validasi nama versi agar aman dari path traversal
+    import re
+    if not re.match(r'^v\d{8}_\d{6}$', versi):
+        flash('Nama versi model tidak valid.', 'danger')
+        return redirect(url_for('bk.model_index'))
+    
+    model_path = os.path.join(current_app.root_path, 'static', 'models', f'{versi}.joblib')
+    if not os.path.exists(model_path):
+        flash('File model tidak ditemukan.', 'danger')
+        return redirect(url_for('bk.model_index'))
+    
+    return send_file(
+        model_path,
+        download_name=f'{versi}.joblib',
+        as_attachment=True,
+        mimetype='application/octet-stream')
+    
 
 # ── Klasifikasi ──────────────────────────────────────────────────────────────
 @bk_bp.route('/klasifikasi')

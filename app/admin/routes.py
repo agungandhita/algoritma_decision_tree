@@ -393,7 +393,26 @@ def kelas_toggle(id):
     return redirect(url_for('admin.kelas_list'))
 
 
-# ── Kelola Master Periode ───────────────────────────────────────────────────
+# Rumus Otomatis Periode Akhir Semester:
+# - Ganjil: bulan=12, kode_periode=tahun-1-12 (mis. 2025-12)
+# - Genap: bulan=6, kode_periode=tahun-06 (mis. 2025-06)
+# Setiap Tahun Ajaran memiliki 2 periode: Ganjil (Des) dan Genap (Jun)
+
+def _hitung_kode_periode(tahun: int, semester: str) -> str:
+    """Hitung kode periode otomatis berdasarkan tahun dan semester."""
+    if semester == 'Ganjil':
+        return f'{tahun-1}-12'
+    return f'{tahun}-06'
+
+
+def _hitung_nama_periode(tahun_ajaran: str, semester: str, bulan: int) -> str:
+    """Hitung nama periode otomatis."""
+    bulan_nama = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+    bulannya = bulan_nama[bulan]
+    return f'Akhir Semester {semester} {tahun_ajaran} ({bulannya})'
+
+
 @admin_bp.route('/periode')
 @admin_required
 def periode_list():
@@ -404,18 +423,24 @@ def periode_list():
 @admin_bp.route('/periode/tambah', methods=['POST'])
 @admin_required
 def periode_tambah():
-    kode_periode = request.form.get('kode_periode', '').strip()
-    nama_periode = request.form.get('nama_periode', '').strip()
-    bulan = request.form.get('bulan', type=int)
-    tahun = request.form.get('tahun', type=int)
     tahun_ajaran = request.form.get('tahun_ajaran', '').strip()
     semester = request.form.get('semester', '').strip()
-    deskripsi = request.form.get('deskripsi', '').strip() or None
 
-    if not kode_periode or not nama_periode or not bulan or not tahun or not tahun_ajaran or not semester:
-        flash('Semua field wajib diisi lengkap.', 'danger')
+    if not tahun_ajaran or semester not in ('Ganjil', 'Genap'):
+        flash('Tahun Ajaran dan Semester (Ganjil/Genap) wajib dipilih.', 'danger')
         return redirect(url_for('admin.periode_list'))
 
+    # Cek duplikat tahun ajaran + semester
+    if Periode.query.filter_by(tahun_ajaran=tahun_ajaran, semester=semester).first():
+        flash(f'Periode {semester} tahun ajaran {tahun_ajaran} sudah ada.', 'warning')
+        return redirect(url_for('admin.periode_list'))
+
+    tahun = int(tahun_ajaran.split('/')[0])
+    kode_periode = _hitung_kode_periode(tahun, semester)
+    nama_periode = _hitung_nama_periode(tahun_ajaran, semester, _get_bulan_dari_semester(semester))
+    bulan = _get_bulan_dari_semester(semester)
+
+    # Pastikan tidak ada periode dengan kode sama (race condition sederhana)
     if Periode.query.filter_by(kode_periode=kode_periode).first():
         flash(f'Kode periode {kode_periode} sudah ada.', 'warning')
         return redirect(url_for('admin.periode_list'))
@@ -428,7 +453,7 @@ def periode_tambah():
         tahun_ajaran=tahun_ajaran,
         semester=semester,
         is_active=True,
-        deskripsi=deskripsi
+        deskripsi=f'Periode akhir semester {semester} tahun ajaran {tahun_ajaran}'
     )
     db.session.add(periode_baru)
 
@@ -446,6 +471,11 @@ def periode_tambah():
     db.session.commit()
     flash(f'Periode {nama_periode} ({kode_periode}) berhasil ditambahkan.', 'success')
     return redirect(url_for('admin.periode_list'))
+
+
+def _get_bulan_dari_semester(semester: str) -> int:
+    """Return bulan: Ganjil=12, Genap=6."""
+    return 12 if semester == 'Ganjil' else 6
 
 
 @admin_bp.route('/periode/<id>/toggle', methods=['POST'])

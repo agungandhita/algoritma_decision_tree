@@ -1,5 +1,16 @@
 {% extends 'base.html' %}
-{% block title %}Daftar Siswa Kelas {{ kelas_diampu }}{% endblock %}
+
+{% block title %}
+Daftar Siswa Kelas {{ kelas_diampu }}
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
+{% endblock %}
 
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
@@ -69,7 +80,7 @@
         {% for s in daftar_siswa %}
         {% set p = penilaian_map.get(s.id) if penilaian_map else s.penilaian_terbaru %}
         <tr>
-          <td class="ps-3"><span class="badge bg-primary text-white fw-bold">{{ s.kode_siswa }}</span></td>
+          <td class="ps-3"><span class="badge bg-primary text-white fw-bold">{% if current_user.is_authenticated and current_user.peran != "kepala_sekolah" %}<span class="fw-bold">{{ s.kode_siswa }}</span><small class="text-muted d-block">{{ s.nama }}</small>{% endif %}</span></td>
           <td><span class="badge bg-light text-dark border">{{ s.kelas }}</span></td>
           <td>{{ s.angkatan }}</td>
           <td><span class="badge bg-secondary-subtle text-secondary">{{ s.jenis_kelamin or '-' }}</span></td>
@@ -118,4 +129,13 @@
     </table>
   </div>
 </div>
+
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
 {% endblock %}

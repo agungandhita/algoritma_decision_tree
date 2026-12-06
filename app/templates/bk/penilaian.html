@@ -1,5 +1,16 @@
 {% extends 'base.html' %}
-{% block title %}Data Penilaian Siswa{% endblock %}
+
+{% block title %}
+Data Penilaian Siswa
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
+{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -99,7 +110,7 @@
         <tr>
           <td>
             <a href="{{ url_for('bk.penilaian_detail', id=p.id) }}" class="fw-bold text-decoration-none">
-              {{ p.siswa.kode_siswa }}
+              {% if current_user.is_authenticated %}<span class="fw-bold">{{ p.siswa.kode_siswa }}</span><small class="text-muted d-block">{{ p.siswa.nama }}</small>{% endif %}
             </a>
           </td>
           <td><span class="badge bg-light text-dark border">{{ p.siswa.kelas }}</span></td>
@@ -169,7 +180,7 @@
               <a href="{{ url_for('bk.penilaian_edit', id=p.id) }}" class="btn btn-outline-secondary" title="Revisi Nilai">
                 <i class="bi bi-pencil-square"></i>
               </a>
-              <form method="POST" action="{{ url_for('bk.penilaian_hapus', id=p.id) }}" class="d-inline" onsubmit="return confirm('Hapus penilaian siswa {{ p.siswa.kode_siswa }} periode {{ p.periode }}? Seluruh riwayat akan dihapus.');">
+              <form method="POST" action="{{ url_for('bk.penilaian_hapus', id=p.id) }}" class="d-inline" onsubmit="return confirm('Hapus penilaian siswa {% if current_user.is_authenticated %}<span class="fw-bold">{{ p.siswa.kode_siswa }}</span><small class="text-muted d-block">{{ p.siswa.nama }}</small>{% endif %} periode {{ p.periode }}? Seluruh riwayat akan dihapus.');">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-outline-danger" title="Hapus">
                   <i class="bi bi-trash"></i>
@@ -204,4 +215,13 @@
   </div>
   {% endif %}
 </div>
+
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
 {% endblock %}

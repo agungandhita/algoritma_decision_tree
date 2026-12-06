@@ -207,6 +207,16 @@
 <!-- App JS -->
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% block scripts %}{% endblock %}
+
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
+
 </body>
 </html>
 

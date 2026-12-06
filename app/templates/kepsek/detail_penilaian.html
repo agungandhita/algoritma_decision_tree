@@ -1,10 +1,21 @@
 {% extends 'base.html' %}
-{% block title %}Detail Penilaian {{ p.siswa.kode_siswa }} - Kepala Sekolah{% endblock %}
+
+{% block title %}
+Detail Penilaian {% if current_user.is_authenticated and current_user.peran != "kepala_sekolah" %}{% call display_siswa_nama(p.siswa, ["admin", "guru_bk", "wali_kelas"]) %}{% endcall %}{% endif %} - Kepala Sekolah
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
+{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <div>
-    <h4 class="fw-bold text-dark mb-1">Detail Penilaian Siswa: {{ p.siswa.kode_siswa }}</h4>
+    <h4 class="fw-bold text-dark mb-1">Detail Penilaian Siswa: {% if current_user.is_authenticated and current_user.peran != "kepala_sekolah" %}{% call display_siswa_nama(p.siswa, ["admin", "guru_bk", "wali_kelas"]) %}{% endcall %}{% endif %}</h4>
     <p class="text-muted small mb-0">Rincian 12 indikator skor, konversi kategori aspek, dan hasil klasifikasi model C4.5.</p>
   </div>
   <div>
@@ -25,7 +36,7 @@
         <table class="table table-sm table-borderless mb-0">
           <tr>
             <td class="text-muted">Kode Siswa:</td>
-            <td class="fw-bold text-primary">{{ p.siswa.kode_siswa }}</td>
+            <td class="fw-bold text-primary">{% if current_user.is_authenticated and current_user.peran != "kepala_sekolah" %}{% call display_siswa_nama(p.siswa, ["admin", "guru_bk", "wali_kelas"]) %}{% endcall %}{% endif %}</td>
           </tr>
           <tr>
             <td class="text-muted">Nama:</td>
@@ -193,5 +204,14 @@
     </div>
   </div>
 </div>
+
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
 {% endblock %}
 

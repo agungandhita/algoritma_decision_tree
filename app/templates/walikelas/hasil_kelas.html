@@ -1,4 +1,11 @@
-{% extends 'base.html' %}
+{% extends 'base.html' %}{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
 {% block title %}Hasil Klasifikasi Kelas {{ kelas_diampu }}{% endblock %}
 
 {% block content %}
@@ -130,7 +137,7 @@
         {% set hk = p.hasil_klasifikasi.first() %}
         {% set pred = hk.prediksi if hk else (p.prediksi_c45 or p.label or '-') %}
         <tr>
-          <td class="ps-3"><span class="badge bg-primary text-white fw-bold">{{ p.siswa.kode_siswa }}</span></td>
+          <td class="ps-3"><span class="badge bg-primary text-white fw-bold">{% if current_user.is_authenticated %}<span class="fw-bold">{{ p.siswa.kode_siswa }}</span><small class="text-muted d-block">{{ p.siswa.nama }}</small>{% endif %}</span></td>
           <td class="text-muted">{{ p.periode }}</td>
           <td>
             <span class="badge {{ 'badge-baik' if p.kat_IS == 'Baik' else ('badge-cukup' if p.kat_IS == 'Cukup' else 'badge-kurang') }}">

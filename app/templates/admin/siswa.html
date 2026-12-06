@@ -1,5 +1,16 @@
 {% extends 'base.html' %}
-{% block title %}Kelola Siswa{% endblock %}
+
+{% block title %}
+Kelola Siswa
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
+{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -62,7 +73,7 @@
       <tbody>
         {% for s in pagination.items %}
         <tr>
-          <td><span class="badge bg-primary text-white fw-bold px-2 py-1">{{ s.kode_siswa }}</span></td>
+          <td><span class="badge bg-primary text-white fw-bold px-2 py-1">{% if current_user.is_authenticated and current_user.peran != "kepala_sekolah" %}<span class="fw-bold">{{ s.kode_siswa }}</span><small class="text-muted d-block">{{ s.nama }}</small>{% endif %}</span></td>
           <td class="fw-semibold">{{ s.nama }}</td>
           <td><span class="badge bg-info-subtle text-info border border-info-subtle">{{ s.kelas }}</span></td>
           <td>{{ s.angkatan }}</td>
@@ -105,5 +116,14 @@
   </div>
   {% endif %}
 </div>
+
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
 {% endblock %}
 

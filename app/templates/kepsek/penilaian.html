@@ -1,5 +1,16 @@
 {% extends 'base.html' %}
-{% block title %}Data Penilaian Siswa - Monitoring Kepala Sekolah{% endblock %}
+
+{% block title %}
+Data Penilaian Siswa - Monitoring Kepala Sekolah
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
+{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -82,7 +93,7 @@
         <tr>
           <td>
             <span class="badge bg-light text-dark border font-monospace fw-semibold">
-              {{ p.siswa.kode_siswa }}
+              {% if current_user.is_authenticated and current_user.peran != "kepala_sekolah" %}{% call display_siswa_nama(p.siswa, ["admin", "guru_bk", "wali_kelas"]) %}{% endcall %}{% endif %}
             </span>
           </td>
           <td><span class="badge bg-light text-dark border">{{ p.siswa.kelas }}</span></td>
@@ -157,5 +168,14 @@
   </div>
   {% endif %}
 </div>
+
+{% macro display_siswa_nama(siswa, only_roles=None) %}
+  {% if siswa %}
+    {% if not only_roles or current_user.is_authenticated and current_user.peran in only_roles %}
+      <span class="fw-bold">{{ siswa.kode_siswa }}</span>
+      <small class="text-muted d-block">{{ siswa.nama }}</small>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
 {% endblock %}
 

@@ -54,7 +54,38 @@
 
 <div class="card">
   <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+    <!-- Kotak Penjelasan Audit Trail -->
+<div class="card bg-light mb-3">
+  <div class="card-header bg-white fw-bold">
+    <i class="bi bi-info-circle me-2"></i> Petunjuk Audit Trail
+  </div>
+  <div class="card-body small">
+    <p class="mb-0">Audit Trail mencatat aktivitas sistem untuk akuntabilitas dan penelusuran perubahan data sensitif.</p>
+    <hr class="my-2">
+    <p class="mb-0"><strong>Entitas (Data yang Diubah):</strong> Nama ramah dari data yang diubah:</p>
+    <ul class="list-unstyled mb-2">
+      <li><strong>Akun Pengguna:</strong> Data pengguna sistem (username, peran, status)</li>
+      <li><strong>Penilaian:</strong> Data penilaian siswa (skor, label, periode)</li>
+      <li><strong>Pengamatan:</strong> Catatan pengamatan wali kelas (skor, catatan)</li>
+      <li><strong>Data Siswa:</strong> Informasi dasar siswa (kode, kelas, angkatan)</li>
+      <li><strong>Model C4.5:</strong> Riwayat pelatihan model klasifikasi</li>
+      <li><strong>Periode:</strong> Master periode penilaian</li>
+      <li><strong>Kelas:</strong> Master daftar rombel kelas</li>
+    </ul>
+    <p class="mb-1"><strong>Jenis Aksi:</strong> Tipe operasi yang dilakukan:</p>
+    <ul class="list-unstyled mb-2">
+      <li><span class="badge bg-primary">TAMBAH</span> - Menambahkan data baru</li>
+      <li><span class="badge bg-success">REVISI</span> - memperbarui data dengan menyimpan riwayat</li>
+      <li><span class="badge bg-danger">HAPUS</span> - Menghapus data</li>
+      <li><span class="badge bg-info">IMPORT_DATASET</span> - Mengimpor dataset massal</li>
+      <li><span class="badge bg-warning">KLASIFIKASI_MASAL</span> - Menjalankan klasifikasi berlangsung</li>
+      <li><span class="badge bg-secondary">LATIH_MODEL</span> - Melatih model C4.5 baru</li>
+    </ul>
+    <p class="mb-1"><strong>Alamat IP:</strong> IP address pengguna yang melakukan operasi</p>
+    <p class="mb-1"><strong>Perangkat/Browser:</strong> Browser dan sistem operasi (disingkat, lengkapnya di kolom user_agent)</p>
+  </div>
+</div>
+<table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
       <thead>
         <tr>
           <th>Waktu</th>
