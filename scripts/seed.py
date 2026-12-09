@@ -81,50 +81,36 @@ def seed():
         db.session.execute(db.text("SET FOREIGN_KEY_CHECKS = 1;"))
         db.session.commit()
 
-        # 3. Master Periode (Perhitungan per tahun pada akhir semester)
-        print("3. Membuat master periode akhir semester...")
+        # 3. Master Periode (Perhitungan per tahun)
+        print("3. Membuat master periode tahunan...")
         daftar_periode = [
             {
-                'kode_periode': '2023-12',
-                'nama_periode': 'Akhir Semester Ganjil 2023/2024 (Desember 2023)',
-                'bulan': 12, 'tahun': 2023, 'tahun_ajaran': '2023/2024', 'semester': 'Ganjil',
-                'tanggal_mulai': date(2023, 7, 1), 'tanggal_selesai': date(2023, 12, 31),
-                'is_active': False, 'deskripsi': 'Evaluasi akhir semester tahun 2023'
+                'kode_periode': '2023',
+                'nama_periode': 'Periode Tahun 2023',
+                'bulan': 12, 'tahun': 2023, 'tahun_ajaran': '2023/2024', 'semester': 'Tahunan',
+                'tanggal_mulai': date(2023, 1, 1), 'tanggal_selesai': date(2023, 12, 31),
+                'is_active': False, 'deskripsi': 'Evaluasi tahunan 2023'
             },
             {
-                'kode_periode': '2024-06',
-                'nama_periode': 'Akhir Semester Genap 2023/2024 (Juni 2024)',
-                'bulan': 6, 'tahun': 2024, 'tahun_ajaran': '2023/2024', 'semester': 'Genap',
-                'tanggal_mulai': date(2024, 1, 1), 'tanggal_selesai': date(2024, 6, 30),
-                'is_active': False, 'deskripsi': 'Evaluasi akhir semester genap 2024'
+                'kode_periode': '2024',
+                'nama_periode': 'Periode Tahun 2024',
+                'bulan': 12, 'tahun': 2024, 'tahun_ajaran': '2024/2025', 'semester': 'Tahunan',
+                'tanggal_mulai': date(2024, 1, 1), 'tanggal_selesai': date(2024, 12, 31),
+                'is_active': False, 'deskripsi': 'Evaluasi tahunan 2024'
             },
             {
-                'kode_periode': '2024-12',
-                'nama_periode': 'Akhir Semester Ganjil 2024/2025 (Desember 2024)',
-                'bulan': 12, 'tahun': 2024, 'tahun_ajaran': '2024/2025', 'semester': 'Ganjil',
-                'tanggal_mulai': date(2024, 7, 1), 'tanggal_selesai': date(2024, 12, 31),
-                'is_active': False, 'deskripsi': 'Evaluasi akhir semester ganjil 2024'
+                'kode_periode': '2025',
+                'nama_periode': 'Periode Tahun 2025',
+                'bulan': 12, 'tahun': 2025, 'tahun_ajaran': '2025/2026', 'semester': 'Tahunan',
+                'tanggal_mulai': date(2025, 1, 1), 'tanggal_selesai': date(2025, 12, 31),
+                'is_active': True, 'deskripsi': 'Periode evaluasi utama tahun 2025 (awal tahun data uji 2025)'
             },
             {
-                'kode_periode': '2025-06',
-                'nama_periode': 'Akhir Semester Genap 2024/2025 (Juni 2025)',
-                'bulan': 6, 'tahun': 2025, 'tahun_ajaran': '2024/2025', 'semester': 'Genap',
-                'tanggal_mulai': date(2025, 1, 1), 'tanggal_selesai': date(2025, 6, 30),
-                'is_active': True, 'deskripsi': 'Evaluasi akhir semester genap tahun 2025'
-            },
-            {
-                'kode_periode': '2025-12',
-                'nama_periode': 'Akhir Semester Ganjil 2025/2026 (Desember 2025)',
-                'bulan': 12, 'tahun': 2025, 'tahun_ajaran': '2025/2026', 'semester': 'Ganjil',
-                'tanggal_mulai': date(2025, 7, 1), 'tanggal_selesai': date(2025, 12, 31),
-                'is_active': True, 'deskripsi': 'Periode perhitungan utama tahun 2025 (data uji Angkatan 2025)'
-            },
-            {
-                'kode_periode': '2026-06',
-                'nama_periode': 'Akhir Semester Genap 2025/2026 (Juni 2026)',
-                'bulan': 6, 'tahun': 2026, 'tahun_ajaran': '2025/2026', 'semester': 'Genap',
-                'tanggal_mulai': date(2026, 1, 1), 'tanggal_selesai': date(2026, 6, 30),
-                'is_active': True, 'deskripsi': 'Evaluasi akhir semester genap tahun 2026'
+                'kode_periode': '2026',
+                'nama_periode': 'Periode Tahun 2026',
+                'bulan': 12, 'tahun': 2026, 'tahun_ajaran': '2026/2027', 'semester': 'Tahunan',
+                'tanggal_mulai': date(2026, 1, 1), 'tanggal_selesai': date(2026, 12, 31),
+                'is_active': True, 'deskripsi': 'Evaluasi tahunan 2026'
             },
         ]
 
@@ -309,8 +295,8 @@ def seed():
             penilaian = Penilaian(
                 siswa_id=siswa.id,
                 penilai_id=guru_bk.id,
-                periode_id=periode_map['2025-12'].id,
-                periode='2025-12',
+                periode_id=periode_map['2025'].id,
+                periode='2025',
                 IS1=IS1, IS2=IS2, IS3=IS3,
                 RE1=RE1, RE2=RE2, RE3=RE3,
                 EM1=EM1, EM2=EM2, EM3=EM3,
