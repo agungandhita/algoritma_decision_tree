@@ -8,6 +8,7 @@ from app.models import (
     AuditTrail,
     Kelas,
     LogModel,
+    Pengamatan,
     Pengguna,
     Penilaian,
     Periode,
@@ -423,37 +424,33 @@ def periode_list():
 @admin_bp.route('/periode/tambah', methods=['POST'])
 @admin_required
 def periode_tambah():
+    tahun = request.form.get('tahun', type=int)
     tahun_ajaran = request.form.get('tahun_ajaran', '').strip()
-    semester = request.form.get('semester', '').strip()
+    deskripsi = request.form.get('deskripsi', '').strip()
 
-    if not tahun_ajaran or semester not in ('Ganjil', 'Genap'):
-        flash('Tahun Ajaran dan Semester (Ganjil/Genap) wajib dipilih.', 'danger')
+    if not tahun or tahun < 2000 or tahun > 2100:
+        flash('Tahun periode wajib diisi dengan angka tahun yang valid (mis. 2026).', 'danger')
         return redirect(url_for('admin.periode_list'))
 
-    # Cek duplikat tahun ajaran + semester
-    if Periode.query.filter_by(tahun_ajaran=tahun_ajaran, semester=semester).first():
-        flash(f'Periode {semester} tahun ajaran {tahun_ajaran} sudah ada.', 'warning')
-        return redirect(url_for('admin.periode_list'))
-
-    tahun = int(tahun_ajaran.split('/')[0])
-    kode_periode = _hitung_kode_periode(tahun, semester)
-    nama_periode = _hitung_nama_periode(tahun_ajaran, semester, _get_bulan_dari_semester(semester))
-    bulan = _get_bulan_dari_semester(semester)
-
-    # Pastikan tidak ada periode dengan kode sama (race condition sederhana)
+    kode_periode = str(tahun)
     if Periode.query.filter_by(kode_periode=kode_periode).first():
-        flash(f'Kode periode {kode_periode} sudah ada.', 'warning')
+        flash(f'Periode tahun {tahun} sudah ada.', 'warning')
         return redirect(url_for('admin.periode_list'))
+
+    if not tahun_ajaran:
+        tahun_ajaran = f'{tahun}/{tahun + 1}'
+
+    nama_periode = f'Periode Tahun {tahun}'
 
     periode_baru = Periode(
         kode_periode=kode_periode,
         nama_periode=nama_periode,
-        bulan=bulan,
+        bulan=12,
         tahun=tahun,
         tahun_ajaran=tahun_ajaran,
-        semester=semester,
+        semester='Tahunan',
         is_active=True,
-        deskripsi=f'Periode akhir semester {semester} tahun ajaran {tahun_ajaran}'
+        deskripsi=deskripsi or f'Periode evaluasi tahunan {tahun}'
     )
     db.session.add(periode_baru)
 
@@ -462,7 +459,7 @@ def periode_tambah():
         tabel='periode',
         record_id=periode_baru.id,
         data_baru=periode_baru.to_dict(),
-        keterangan=f"Menambahkan master periode akademik {nama_periode} ({kode_periode})",
+        keterangan=f"Menambahkan master periode tahunan {nama_periode} ({kode_periode})",
         user=current_user,
         ip_address=request.remote_addr,
         user_agent=request.user_agent.string

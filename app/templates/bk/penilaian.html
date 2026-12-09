@@ -117,7 +117,7 @@ Data Penilaian Siswa
           <td>
             <span class="text-dark fw-semibold">{{ p.periode }}</span>
             {% if p.periode_rel %}
-              <div class="text-muted" style="font-size: 0.72rem;">{{ p.periode_rel.tahun_ajaran }} {{ p.periode_rel.semester }}</div>
+              <div class="text-muted" style="font-size: 0.72rem;">Tahun {{ p.periode_rel.tahun }} ({{ p.periode_rel.tahun_ajaran }})</div>
             {% endif %}
           </td>
           <td>

@@ -5,7 +5,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
   <div>
     <h4 class="fw-bold text-dark mb-1">Master Periode Monitoring</h4>
-    <p class="text-muted small mb-0">Manajemen periode akademik penilaian perkembangan sosial-emosional siswa.</p>
+    <p class="text-muted small mb-0">Manajemen periode tahunan penilaian perkembangan sosial-emosional siswa.</p>
   </div>
   <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambahPeriode">
     <i class="bi bi-calendar-plus-fill me-1"></i> Tambah Periode Baru
@@ -19,9 +19,8 @@
         <tr>
           <th>Kode Periode</th>
           <th>Nama Periode</th>
-          <th>Bulan / Tahun</th>
+          <th>Tahun</th>
           <th>Tahun Ajaran</th>
-          <th>Semester</th>
           <th>Status</th>
           <th>Jml Penilaian</th>
           <th class="text-end">Aksi</th>
@@ -32,13 +31,8 @@
         <tr>
           <td><code>{{ p.kode_periode }}</code></td>
           <td class="fw-semibold text-dark">{{ p.nama_periode }}</td>
-          <td>{{ p.nama_bulan }} {{ p.tahun }}</td>
+          <td><span class="fw-semibold">{{ p.tahun }}</span></td>
           <td><span class="badge bg-light text-dark border">{{ p.tahun_ajaran }}</span></td>
-          <td>
-            <span class="badge bg-{{ 'info' if p.semester == 'Ganjil' else 'secondary' }}-subtle text-{{ 'info' if p.semester == 'Ganjil' else 'secondary' }}">
-              Semester {{ p.semester }}
-            </span>
-          </td>
           <td>
             {% if p.is_active %}
               <span class="badge bg-success-subtle text-success border border-success-subtle">
@@ -63,7 +57,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="8" class="text-center py-4 text-muted">Belum ada master periode.</td>
+          <td colspan="7" class="text-center py-4 text-muted">Belum ada master periode.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -82,17 +76,14 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <p class="text-muted small mb-3">Pilih Tahun Ajaran dan Semester. Sistem akan otomatis menentukan kode periode, nama periode, bulan, dan tahun.</p>
+          <p class="text-muted small mb-3">Masukkan Tahun periode monitoring. Sistem akan otomatis membuat kode periode dan nama periode tahunan.</p>
           <div class="mb-3">
-            <label class="form-label fw-semibold small">Tahun Ajaran <span class="text-danger">*</span></label>
-            <input type="text" name="tahun_ajaran" class="form-control" placeholder="Contoh: 2025/2026" required>
+            <label class="form-label fw-semibold small">Tahun <span class="text-danger">*</span></label>
+            <input type="number" name="tahun" class="form-control" min="2020" max="2099" placeholder="Contoh: 2026" required>
           </div>
           <div class="mb-3">
-            <label class="form-label fw-semibold small">Semester <span class="text-danger">*</span></label>
-            <select name="semester" class="form-select" required>
-              <option value="Ganjil">Ganjil</option>
-              <option value="Genap">Genap</option>
-            </select>
+            <label class="form-label fw-semibold small">Tahun Ajaran (Opsional)</label>
+            <input type="text" name="tahun_ajaran" class="form-control" placeholder="Otomatis jika dikosongkan, mis. 2026/2027">
           </div>
           <div class="mb-3">
             <label class="form-label fw-semibold small">Deskripsi (Opsional)</label>
