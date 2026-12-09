@@ -94,6 +94,16 @@
       color: #555;
       background-color: #fafafa;
     }
+    .kop-teks-logo {
+      width: 84%;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .kop-teks-full {
+      width: 100%;
+      text-align: center;
+      vertical-align: middle;
+    }
   </style>
 </head>
 <body>
@@ -106,6 +116,7 @@
         <img src="{{ logo_path }}" style="width: 58px; height: 58px;" />
       </td>
       {% endif %}
+      <td class="{{ 'kop-teks-logo' if logo_path else 'kop-teks-full' }}">
         <div style="font-size: 12pt; text-transform: uppercase; font-weight: bold; margin: 0;">YAYASAN KHOIRIYAH HASYIM TEBUIRENG</div>
         <div style="font-size: 13pt; font-weight: bold; margin: 2px 0;">SMK PLUS KHOIRIYAH HASYIM TEBUIRENG</div>
         <div style="font-size: 7.5pt; color: #444; margin: 0;">Jl. Irian Jaya No. 10, Tebuireng, Jombang, Jawa Timur | Telp: (0321) 861234 | Email: info@smkkh.sch.id</div>

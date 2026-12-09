@@ -10,8 +10,8 @@
   <!-- Tombol Latih Model Baru -->
   {% if current_user.is_authenticated and current_user.peran == 'guru_bk' %}
   <div class="btn-group btn-group-sm">
-    <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-      Latih Model
+    <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+      <i class="bi bi-cpu me-1"></i> Latih Model
     </button>
     <ul class="dropdown-menu dropdown-menu-end">
       <li>
@@ -36,34 +36,54 @@
 
 <!-- Info Model Aktif -->
 {% if model_aktif %}
-<div class="card shadow-sm mb-3">
-  <div class="card-header bg-white">
-    <h5 class="card-title fw-bold">Info Model Saat Ini</h5>
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white py-3">
+    <h5 class="card-title fw-bold mb-0"><i class="bi bi-info-circle me-1 text-primary"></i> Info Model Saat Ini</h5>
   </div>
   <div class="card-body">
     <div class="row g-3">
       <div class="col-md-6">
-        <p class="mb-0"><strong>Versi Model:</strong> {{ model_aktif.versi_model }}</p>
-        <p class="mb-0"><strong>Dilatih Pada:</strong> {{ model_aktif.created_at.strftime('%d-%m-%Y %H:%M') if model_aktif.created_at else '-' }}</p>
-        <p class="mb-0"><strong>Data Latih:</strong> {{ model_aktif.n_latih }} sampel (Rumus Slovin, e=5%)</p>
-        <p class="mb-0"><strong>Data Uji:</strong> {{ model_aktif.n_uji }} sampel (Angkatan {{ model_aktif.angkatan_uji or 2025 }})</p>
-        <p class="mb-0"><strong>Aturan JIKA-MAKA:</strong> {{ model_aktif.n_aturan }} aturan</p>
-        <p class="mb-0"><strong>Kedalaman Pohon:</strong> {{ model_aktif.kedalaman_pohon }} level</p>
+        <p class="mb-1"><strong>Versi Model:</strong> <span class="badge bg-dark font-monospace">{{ model_aktif.versi_model }}</span></p>
+        <p class="mb-1"><strong>Dilatih Pada:</strong> {{ model_aktif.created_at.strftime('%d-%m-%Y %H:%M') if model_aktif.created_at else '-' }}</p>
+        <p class="mb-1"><strong>Data Latih:</strong> {{ model_aktif.n_latih }} sampel (Rumus Slovin, e=5%)</p>
+        <p class="mb-1"><strong>Data Uji:</strong> {{ model_aktif.n_uji }} sampel (Angkatan {{ model_aktif.angkatan_uji or 2025 }})</p>
+        <p class="mb-1"><strong>Aturan JIKA-MAKA:</strong> {{ model_aktif.n_aturan }} aturan</p>
+        <p class="mb-1"><strong>Kedalaman Pohon:</strong> {{ model_aktif.kedalaman_pohon }} level</p>
         <p class="mb-0"><strong>Versi Algoritma:</strong> {{ model_aktif.versi_algoritma }}</p>
       </div>
       <div class="col-md-6">
-        <p class="mb-0"><strong>Metrik Evaluasi (Data Uji):</strong></p>
-        <ul class="list-unstyled">
-          <li><strong>Akurasi:</strong> {{ '%.1f'|format((model_aktif.akurasi or 0) * 100) }}%</li>
-          <li><strong>Presisi:</strong> {{ '%.1f'|format((model_aktif.presisi or 0) * 100) }}%</li>
-          <li><strong>Recall:</strong> {{ '%.1f'|format((model_aktif.recall or 0) * 100) }}%</li>
-          <li><strong>F1-Score:</strong> {{ '%.1f'|format((model_aktif.f1_score or 0) * 100) }}%</li>
-        </ul>
-        <p class="mb-0"><strong>Distribusi Label Data Uji:</strong></p>
-        <ul class="list-unstyled">
-          <li><span class="badge bg-success">{{ dist_uji_dict.get('Baik', 0) }} Baik</span></li>
-          <li><span class="badge bg-danger">{{ dist_uji_dict.get('Perlu Pendampingan', 0) }} Perlu Pendampingan</span></li>
-        </ul>
+        <p class="mb-2"><strong>Metrik Evaluasi (Data Uji):</strong></p>
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-sm-3">
+            <div class="border rounded p-2 text-center bg-light">
+              <div class="small text-muted">Akurasi</div>
+              <div class="fw-bold text-primary">{{ '%.1f'|format((model_aktif.akurasi or 0) * 100) }}%</div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="border rounded p-2 text-center bg-light">
+              <div class="small text-muted">Presisi</div>
+              <div class="fw-bold">{{ '%.1f'|format((model_aktif.presisi or 0) * 100) }}%</div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="border rounded p-2 text-center bg-light">
+              <div class="small text-muted">Recall</div>
+              <div class="fw-bold">{{ '%.1f'|format((model_aktif.recall or 0) * 100) }}%</div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="border rounded p-2 text-center bg-light">
+              <div class="small text-muted">F1-Score</div>
+              <div class="fw-bold">{{ '%.1f'|format((model_aktif.f1_score or 0) * 100) }}%</div>
+            </div>
+          </div>
+        </div>
+        <p class="mb-1"><strong>Distribusi Label Data Uji:</strong></p>
+        <div class="d-flex gap-2 flex-wrap">
+          <span class="badge bg-success">{{ dist_uji_dict.get('Baik', 0) }} Baik</span>
+          <span class="badge bg-danger">{{ dist_uji_dict.get('Perlu Pendampingan', 0) }} Perlu Pendampingan</span>
+        </div>
       </div>
     </div>
     
@@ -84,30 +104,30 @@
 
 <!-- Visualisasi Pohon & Aturan -->
 {% if model_aktif %}
-<div class="row g-3 mb-3">
+<div class="row g-3 mb-4">
   <div class="col-md-6">
-    <div class="card">
+    <div class="card h-100 shadow-sm">
       <div class="card-header bg-primary text-white">
-        <h6 class="mb-0"><i class="bi bi-tree me-1"></i> Visualisasi Pohon Keputusan</h6>
+        <h6 class="mb-0"><i class="bi bi-diagram-3 me-1"></i> Visualisasi Pohon Keputusan</h6>
       </div>
       <div class="card-body p-3">
         <a href="{{ url_for('bk.model_pohon', versi=model_aktif.versi_model) }}" class="btn btn-primary w-100">
-          <i class="bi bi-diagram-3 me-1"></i> Lihat Pohon & Perhitungan C4.5
+          <i class="bi bi-diagram-3 me-1"></i> Lihat Pohon &amp; Perhitungan C4.5
         </a>
-        <p class="text-muted small mt-2">Menampilkan entropi simpul akar, gain ratio per fitur, dan aturan JIKA-MAKA yang terbentuk.</p>
+        <p class="text-muted small mt-2 mb-0">Menampilkan entropi simpul akar, gain ratio per fitur, dan aturan JIKA-MAKA yang terbentuk.</p>
       </div>
     </div>
   </div>
   <div class="col-md-6">
-    <div class="card">
+    <div class="card h-100 shadow-sm">
       <div class="card-header bg-success text-white">
         <h6 class="mb-0"><i class="bi bi-card-list me-1"></i> Aturan JIKA-MAKA</h6>
       </div>
       <div class="card-body p-3">
         <a href="{{ url_for('bk.model_aturan', versi=model_aktif.versi_model) }}" class="btn btn-success w-100">
-          <i class="bi bi-list-me me-1"></i> Lihat Aturan Terbentuk
+          <i class="bi bi-list-check me-1"></i> Lihat Aturan Terbentuk
         </a>
-        <p class="text-muted small mt-2">Daftur aturan if-then dengan support dan confidence pada data latih.</p>
+        <p class="text-muted small mt-2 mb-0">Daftar aturan IF-THEN dengan nilai support dan confidence pada data latih.</p>
       </div>
     </div>
   </div>
@@ -115,11 +135,11 @@
 {% endif %}
 
 <!-- Data Latih & Data Uji -->
-<div class="row g-3">
+<div class="row g-3 mb-4">
   <div class="col-12">
-    <div class="card">
+    <div class="card shadow-sm">
       <div class="card-header bg-info text-white">
-        <h6 class="mb-0"><i class="bi bi-database me-1"></i> Data Latih & Data Uji</h6>
+        <h6 class="mb-0"><i class="bi bi-database me-1"></i> Data Latih &amp; Data Uji</h6>
       </div>
       <div class="card-body p-3">
         {% if model_aktif %}
@@ -147,8 +167,8 @@
         <hr class="my-3">
         
         <h6>Alur Pelatihan C4.5:</h6>
-        <ol class="list-unstyled small">
-          <li>Data penilaian -> Kategorisasi 4 aspek (IS, RE, EM, KS)</li>
+        <ol class="ps-3 mb-0 small">
+          <li>Data penilaian &rarr; Kategorisasi 4 aspek (IS, RE, EM, KS)</li>
           <li>Pembagian Slovin: {{ model_aktif.n_latih }} data latih : {{ model_aktif.n_uji }} data uji</li>
           <li>Pelatihan C4.5 dengan Gain Ratio</li>
           <li>Ekstraksi aturan JIKA-MAKA</li>
@@ -161,14 +181,14 @@
         <hr>
         <h6>Contoh 5 Data Uji Terbaru:</h6>
         <div class="table-responsive small">
-          <table class="table table-borderless mb-0">
-            <thead>
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
               <tr>
                 <th>No</th>
                 <th>Kode Siswa</th>
                 <th>Label</th>
                 <th>Prediksi</th>
-                <th>Tepat</th>
+                <th>Kesesuaian</th>
               </tr>
             </thead>
             <tbody>
@@ -182,7 +202,13 @@
                 <td><span class="badge {% if u.prediksi == 'Perlu Pendampingan' %}bg-danger{% else %}bg-success{% endif %}">
                   {{ u.prediksi }}
                 </span></td>
-                <td>{{ 'Tepat' if u.is_benar else 'Meleset' }}</td>
+                <td>
+                  {% if u.is_benar %}
+                    <span class="badge bg-success-subtle text-success border border-success">Tepat</span>
+                  {% else %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger">Meleset</span>
+                  {% endif %}
+                </td>
               </tr>
               {% endfor %}
             </tbody>
@@ -332,7 +358,7 @@
 </div>
 
 <!-- Tabel Riwayat Pelatihan Model -->
-<div class="card">
+<div class="card shadow-sm mb-4">
   <div class="card-header bg-white fw-bold">
     <i class="bi bi-clock-history me-1"></i> Riwayat Pelatihan Model
   </div>

@@ -180,7 +180,7 @@ Data Penilaian Siswa
               <a href="{{ url_for('bk.penilaian_edit', id=p.id) }}" class="btn btn-outline-secondary" title="Revisi Nilai">
                 <i class="bi bi-pencil-square"></i>
               </a>
-              <form method="POST" action="{{ url_for('bk.penilaian_hapus', id=p.id) }}" class="d-inline" onsubmit="return confirm('Hapus penilaian siswa {% if current_user.is_authenticated %}<span class="fw-bold">{{ p.siswa.kode_siswa }}</span><small class="text-muted d-block">{{ p.siswa.nama }}</small>{% endif %} periode {{ p.periode }}? Seluruh riwayat akan dihapus.');">
+              <form method="POST" action="{{ url_for('bk.penilaian_hapus', id=p.id) }}" class="d-inline" data-confirm="Hapus penilaian siswa {{ p.siswa.kode_siswa if p.siswa else '' }} periode {{ p.periode }}? Seluruh riwayat akan dihapus." onsubmit="return confirm(this.dataset.confirm);">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-outline-danger" title="Hapus">
                   <i class="bi bi-trash"></i>
