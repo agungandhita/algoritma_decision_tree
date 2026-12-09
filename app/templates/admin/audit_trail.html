@@ -81,8 +81,6 @@
       <li><span class="badge bg-warning">KLASIFIKASI_MASAL</span> - Menjalankan klasifikasi berlangsung</li>
       <li><span class="badge bg-secondary">LATIH_MODEL</span> - Melatih model C4.5 baru</li>
     </ul>
-    <p class="mb-1"><strong>Alamat IP:</strong> IP address pengguna yang melakukan operasi</p>
-    <p class="mb-1"><strong>Perangkat/Browser:</strong> Browser dan sistem operasi (disingkat, lengkapnya di kolom user_agent)</p>
   </div>
 </div>
 <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
@@ -93,7 +91,6 @@
           <th>Aksi</th>
           <th>Entitas</th>
           <th>Keterangan</th>
-          <th>IP & Agen</th>
           <th class="text-end">Rincian</th>
         </tr>
       </thead>
@@ -123,9 +120,6 @@
             <div class="text-muted font-monospace" style="font-size: 0.72rem;">ID: {{ (a.record_id[:8] ~ '...') if a.record_id and a.record_id != 'None' else '-' }}</div>
           </td>
           <td style="max-width: 280px;" class="text-truncate" title="{{ a.keterangan }}">{{ a.keterangan or '-' }}</td>
-          <td>
-            <div class="text-muted small">{{ a.ip_address or '-' }}</div>
-          </td>
           <td class="text-end">
             {% if a.data_lama or a.data_baru %}
               <button type="button" class="btn btn-xs btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAudit{{ a.id }}">
@@ -138,7 +132,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="7" class="text-center py-4 text-muted">Belum ada riwayat audit log.</td>
+          <td colspan="6" class="text-center py-4 text-muted">Belum ada riwayat audit log.</td>
         </tr>
         {% endfor %}
       </tbody>

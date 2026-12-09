@@ -39,7 +39,15 @@ from app.models import (
 )
 from run import app
 
-XLSX_PATH = os.path.join(os.path.dirname(__file__), '..', 'Salinan dari DataSet_2.xlsx')
+XLSX_PATH = os.environ.get(
+    'DATASET_XLSX_PATH',
+    os.path.join(os.path.dirname(__file__), '..', 'dataset.xlsx')
+)
+if not os.path.exists(XLSX_PATH):
+    _root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+    _xlsx_candidates = [f for f in os.listdir(_root_dir) if f.endswith('.xlsx') and not f.startswith('~$')]
+    if _xlsx_candidates:
+        XLSX_PATH = os.path.join(_root_dir, sorted(_xlsx_candidates)[0])
 
 
 def _int(val: Any, default: int = 0) -> int:
@@ -256,8 +264,8 @@ def seed():
         db.session.commit()
         print(f"   ✓ {len(classes_data)} rombel kelas berhasil dibuat.")
 
-        # 6. Import Siswa & Penilaian dari Salinan dari DataSet_2.xlsx
-        print(f"6. Membaca dataset dari {XLSX_PATH}...")
+        # 6. Import Siswa & Penilaian dari berkas dataset Excel
+        print("6. Membaca dataset dari berkas Excel...")
         wb = openpyxl.load_workbook(XLSX_PATH, data_only=True)
         ws = wb['Data']
 

@@ -14,11 +14,18 @@
       Latih Model
     </button>
     <ul class="dropdown-menu dropdown-menu-end">
-      <li><a class="dropdown-item" href="{{ url_for('bk.model_latih') }}">Latih Model Baru (C4.5)</a></li>
+      <li>
+        <form method="POST" action="{{ url_for('bk.model_latih') }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="dropdown-item" onclick="return confirm('Latih model C4.5 baru menggunakan data berlabel saat ini?')">
+            Latih Model Baru (C4.5)
+          </button>
+        </form>
+      </li>
       
-      {% if model_baru %}
+      {% if model_aktif %}
         <li><hr class="dropdown-divider"></li>
-        <li><a class="dropdown-item" href="{{ url_for('bk.download_model', versi=model_baru.versi_model) }}" title="Unduh Model (.joblib)">Unduh Model (.joblib)</a></li>
+        <li><a class="dropdown-item" href="{{ url_for('bk.download_model', versi=model_aktif.versi_model) }}" title="Unduh Model (.joblib)">Unduh Model (.joblib)</a></li>
       {% else %}
         <li><span class="dropdown-item text-muted">Belum ada model</span></li>
       {% endif %}
@@ -37,7 +44,7 @@
     <div class="row g-3">
       <div class="col-md-6">
         <p class="mb-0"><strong>Versi Model:</strong> {{ model_aktif.versi_model }}</p>
-        <p class="mb-0"><strong>Dilatih Pada:</strong> {{ model_aktif.created_at.strftime('%d-%m-%Y %H:%M') }}</p>
+        <p class="mb-0"><strong>Dilatih Pada:</strong> {{ model_aktif.created_at.strftime('%d-%m-%Y %H:%M') if model_aktif.created_at else '-' }}</p>
         <p class="mb-0"><strong>Data Latih:</strong> {{ model_aktif.n_latih }} sampel (Rumus Slovin, e=5%)</p>
         <p class="mb-0"><strong>Data Uji:</strong> {{ model_aktif.n_uji }} sampel (Angkatan {{ model_aktif.angkatan_uji or 2025 }})</p>
         <p class="mb-0"><strong>Aturan JIKA-MAKA:</strong> {{ model_aktif.n_aturan }} aturan</p>
@@ -47,21 +54,21 @@
       <div class="col-md-6">
         <p class="mb-0"><strong>Metrik Evaluasi (Data Uji):</strong></p>
         <ul class="list-unstyled">
-          <li><strong>Akurasi:</strong> {{ '%.1f'|format(model_aktif.akurasi * 100) }}%</li>
-          <li><strong>Presisi:</strong> {{ '%.1f'|format(model_aktif.presisi * 100) }}%</li>
-          <li><strong>Recall:</strong> {{ '%.1f'|format(model_aktif.recall * 100) }}%</li>
-          <li><strong>F1-Score:</strong> {{ '%.1f'|format(model_aktif.f1_score * 100) }}%</li>
+          <li><strong>Akurasi:</strong> {{ '%.1f'|format((model_aktif.akurasi or 0) * 100) }}%</li>
+          <li><strong>Presisi:</strong> {{ '%.1f'|format((model_aktif.presisi or 0) * 100) }}%</li>
+          <li><strong>Recall:</strong> {{ '%.1f'|format((model_aktif.recall or 0) * 100) }}%</li>
+          <li><strong>F1-Score:</strong> {{ '%.1f'|format((model_aktif.f1_score or 0) * 100) }}%</li>
         </ul>
         <p class="mb-0"><strong>Distribusi Label Data Uji:</strong></p>
         <ul class="list-unstyled">
-          <li><span class="badge bg-success">0 Baik</span></li>
-          <li><span class="badge bg-danger">0 Perlu Pendampingan</span></li>
+          <li><span class="badge bg-success">{{ dist_uji_dict.get('Baik', 0) }} Baik</span></li>
+          <li><span class="badge bg-danger">{{ dist_uji_dict.get('Perlu Pendampingan', 0) }} Perlu Pendampingan</span></li>
         </ul>
       </div>
     </div>
     
     <!-- Unduh Model (.joblib) -->
-    {% set model_path = os.path.join(current_app.root_path, 'static', 'models', '{{ model_aktif.versi_model }}.joblib') %}
+    {% set model_path = os.path.join(current_app.root_path, 'static', 'models', model_aktif.versi_model ~ '.joblib') %}
     {% if os.path.exists(model_path) %}
     <div class="mt-3">
       <h6 class="text-muted small">Unduhan Model</h6>
@@ -89,7 +96,7 @@
         </a>
         <p class="text-muted small mt-2">Menampilkan entropi simpul akar, gain ratio per fitur, dan aturan JIKA-MAKA yang terbentuk.</p>
       </div>
-    </card>
+    </div>
   </div>
   <div class="col-md-6">
     <div class="card">
@@ -102,7 +109,7 @@
         </a>
         <p class="text-muted small mt-2">Daftur aturan if-then dengan support dan confidence pada data latih.</p>
       </div>
-    </card>
+    </div>
   </div>
 </div>
 {% endif %}
@@ -121,19 +128,19 @@
             <h6>Data Latih ({{ model_aktif.n_latih }} sampel)</h6>
             <ul class="list-unstyled small">
               <li><strong>Distribusi Label:</strong></li>
-              <li>119 Baik</li>
-              <li>41 Perlu Pendampingan</li>
+              <li>{{ dist_latih_dict.get('Baik', 0) }} Baik</li>
+              <li>{{ dist_latih_dict.get('Perlu Pendampingan', 0) }} Perlu Pendampingan</li>
             </ul>
-            <p class="text-muted small">Sumber: {{ model_aktif.parameter_split.n_latih }} siswa berdasarkan Rumus Slovin (e=5%).</p>
+            <p class="text-muted small">Sumber: {{ param_split_dict.get('n_latih', model_aktif.n_latih) }} siswa berdasarkan Rumus Slovin (e=5%).</p>
           </div>
           <div class="col-md-6">
             <h6>Data Uji ({{ model_aktif.n_uji }} sampel)</h6>
             <ul class="list-unstyled small">
               <li><strong>Distribusi Label:</strong></li>
-              <li>29 Baik</li>
-              <li>11 Perlu Pendampingan</li>
+              <li>{{ dist_uji_dict.get('Baik', 0) }} Baik</li>
+              <li>{{ dist_uji_dict.get('Perlu Pendampingan', 0) }} Perlu Pendampingan</li>
             </ul>
-            <p class="text-muted small">Sumber: Angkatan {{ model_aktif.angkatan_uji or 2025 }}: 61 data uji setelah dikurangi 5 simulasi Bab 3.</p>
+            <p class="text-muted small">Sumber: Angkatan {{ model_aktif.angkatan_uji or 2025 }}: {{ model_aktif.n_uji }} data uji setelah dikurangi 5 simulasi Bab 3.</p>
           </div>
         </div>
         
@@ -142,7 +149,7 @@
         <h6>Alur Pelatihan C4.5:</h6>
         <ol class="list-unstyled small">
           <li>Data penilaian -> Kategorisasi 4 aspek (IS, RE, EM, KS)</li>
-          <li>Pembagian Slovin: 134 data latih : 61 data uji</li>
+          <li>Pembagian Slovin: {{ model_aktif.n_latih }} data latih : {{ model_aktif.n_uji }} data uji</li>
           <li>Pelatihan C4.5 dengan Gain Ratio</li>
           <li>Ekstraksi aturan JIKA-MAKA</li>
           <li>Evaluasi dengan Confusion Matrix</li>
@@ -150,7 +157,7 @@
           <li>Aturan C4.5 disimpan ke tabel aturan_c45</li>
         </ol>
         
-        {% if model_aktif.detail_data_uji %}
+        {% if detail_uji_list %}
         <hr>
         <h6>Contoh 5 Data Uji Terbaru:</h6>
         <div class="table-responsive small">
@@ -165,7 +172,7 @@
               </tr>
             </thead>
             <tbody>
-              {% for u in model_aktif.detail_data_uji[:5] %}
+              {% for u in detail_uji_list[:5] %}
               <tr>
                 <td>{{ u.no }}</td>
                 <td class="fw-bold">{{ u.kode_siswa }}</td>
@@ -190,10 +197,69 @@
   </div>
 </div>
 
+<!-- Confusion Matrix & Rumus Evaluasi -->
+{% if model_aktif and confusion_dict %}
+{% set cm_baik = confusion_dict.get('Baik', {}) %}
+{% set cm_pp = confusion_dict.get('Perlu Pendampingan', {}) %}
+{% set tp_baik = cm_baik.get('Baik', 0) %}
+{% set fn_baik = cm_baik.get('Perlu Pendampingan', 0) %}
+{% set fp_baik = cm_pp.get('Baik', 0) %}
+{% set tp_pp = cm_pp.get('Perlu Pendampingan', 0) %}
+{% set total_benar = tp_baik + tp_pp %}
+{% set total_uji_cm = tp_baik + fn_baik + fp_baik + tp_pp %}
+<div class="card mb-4 border-primary shadow-sm">
+  <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+    <span class="fw-bold"><i class="bi bi-grid-3x3-gap me-1"></i> Confusion Matrix &amp; Rumus Evaluasi ({{ model_aktif.versi_model }})</span>
+    <span class="badge bg-light text-primary">Kecocokan Sistem vs Dataset</span>
+  </div>
+  <div class="card-body">
+    <div class="row g-3 align-items-center">
+      <div class="col-md-6">
+        <div class="table-responsive">
+          <table class="table table-bordered text-center align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th rowspan="2" class="align-middle">Aktual (Dataset)</th>
+                <th colspan="2">Prediksi Sistem (C4.5)</th>
+              </tr>
+              <tr>
+                <th>Baik</th>
+                <th>Perlu Pendampingan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th class="table-light">Baik</th>
+                <td class="table-success fw-bold">{{ tp_baik }}</td>
+                <td class="table-danger">{{ fn_baik }}</td>
+              </tr>
+              <tr>
+                <th class="table-light">Perlu Pendampingan</th>
+                <td class="table-danger">{{ fp_baik }}</td>
+                <td class="table-success fw-bold">{{ tp_pp }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="col-md-6 small">
+        <p class="mb-2 text-muted">Tujuan akurasi adalah menguji kecocokan hasil prediksi sistem terhadap label dataset per siswa.</p>
+        <ul class="list-unstyled mb-0">
+          <li class="mb-1"><strong>Akurasi:</strong> <code>(Benar / Total) &times; 100%</code> = ({{ total_benar }} / {{ total_uji_cm }}) &times; 100% = <strong>{{ '%.1f'|format((model_aktif.akurasi or 0) * 100) }}%</strong></li>
+          <li class="mb-1"><strong>Presisi:</strong> <code>TP / (TP + FP)</code> = <strong>{{ '%.1f'|format((model_aktif.presisi or 0) * 100) }}%</strong></li>
+          <li class="mb-1"><strong>Recall:</strong> <code>TP / (TP + FN)</code> = <strong>{{ '%.1f'|format((model_aktif.recall or 0) * 100) }}%</strong></li>
+          <li><strong>F1-Score:</strong> <code>2 &times; (Presisi &times; Recall) / (Presisi + Recall)</code> = <strong>{{ '%.1f'|format((model_aktif.f1_score or 0) * 100) }}%</strong></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <!-- Card Rincian Data Uji Aktual (Pengecekan Manual per Siswa & Confusion Matrix) -->
 <div class="card mb-4 border-secondary shadow-sm">
   <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <span class="fw-bold"><i class="bi bi-card-checklist me-1"></i> Pengecekan Manual Per Siswa pada {{ model_aktif.n_uji }} Data Uji (Angkatan {{ model_aktif.angkatan_uji or 2025 }})</span>
+    <span class="fw-bold"><i class="bi bi-card-checklist me-1"></i> Pengecekan Manual Per Siswa pada {{ model_aktif.n_uji if model_aktif else 0 }} Data Uji (Angkatan {{ (model_aktif.angkatan_uji or 2025) if model_aktif else 2025 }})</span>
     <span class="badge bg-light text-secondary">Confusion Matrix Audit</span>
   </div>
   <div class="card-body p-0">
@@ -240,7 +306,7 @@
                 {% if u.is_benar %}
                   <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-circle-fill me-1"></i> Tepat</span>
                 {% else %}
-                  <span class="badge bg-danger-subtle text-danger border border-danger"><i class="bi x-circle-fill me-1"></i> Meleset</span>
+                  <span class="badge bg-danger-subtle text-danger border border-danger"><i class="bi bi-x-circle-fill me-1"></i> Meleset</span>
                 {% endif %}
               </td>
             </tr>
@@ -255,7 +321,7 @@
     </div>
   </div>
   <div class="card-footer bg-light text-muted small d-flex justify-content-between align-items-center">
-    <span>Seluruh {{ model_aktif.n_uji }} data uji diprioritaskan dari siswa Angkatan {{ model_aktif.angkatan_uji or 2025 }} dan tidak disertakan dalam proses pelatihan model.</span>
+    <span>Seluruh {{ model_aktif.n_uji if model_aktif else 0 }} data uji diprioritaskan dari siswa Angkatan {{ (model_aktif.angkatan_uji or 2025) if model_aktif else 2025 }} dan tidak disertakan dalam proses pelatihan model.</span>
     {% if detail_uji_list %}
       {% set n_tepat = detail_uji_list | selectattr('is_benar') | list | length %}
       {% set n_total_uji = detail_uji_list | length %}
@@ -284,7 +350,7 @@
           <th>Aturan</th>
           <th class="text-end">Aksi</th>
         </tr>
-      </tbody>
+      </thead>
       <tbody>
         {% for m in riwayat_model %}
         <tr>
