@@ -394,26 +394,7 @@ def kelas_toggle(id):
     return redirect(url_for('admin.kelas_list'))
 
 
-# Rumus Otomatis Periode Akhir Semester:
-# - Ganjil: bulan=12, kode_periode=tahun-1-12 (mis. 2025-12)
-# - Genap: bulan=6, kode_periode=tahun-06 (mis. 2025-06)
-# Setiap Tahun Ajaran memiliki 2 periode: Ganjil (Des) dan Genap (Jun)
-
-def _hitung_kode_periode(tahun: int, semester: str) -> str:
-    """Hitung kode periode otomatis berdasarkan tahun dan semester."""
-    if semester == 'Ganjil':
-        return f'{tahun-1}-12'
-    return f'{tahun}-06'
-
-
-def _hitung_nama_periode(tahun_ajaran: str, semester: str, bulan: int) -> str:
-    """Hitung nama periode otomatis."""
-    bulan_nama = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-                  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-    bulannya = bulan_nama[bulan]
-    return f'Akhir Semester {semester} {tahun_ajaran} ({bulannya})'
-
-
+# ── Master Periode (Tahunan) ────────────────────────────────────────────────
 @admin_bp.route('/periode')
 @admin_required
 def periode_list():
@@ -468,11 +449,6 @@ def periode_tambah():
     db.session.commit()
     flash(f'Periode {nama_periode} ({kode_periode}) berhasil ditambahkan.', 'success')
     return redirect(url_for('admin.periode_list'))
-
-
-def _get_bulan_dari_semester(semester: str) -> int:
-    """Return bulan: Ganjil=12, Genap=6."""
-    return 12 if semester == 'Ganjil' else 6
 
 
 @admin_bp.route('/periode/<id>/toggle', methods=['POST'])

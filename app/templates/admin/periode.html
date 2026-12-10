@@ -20,7 +20,6 @@
           <th>Kode Periode</th>
           <th>Nama Periode</th>
           <th>Tahun</th>
-          <th>Tahun Ajaran</th>
           <th>Status</th>
           <th>Jml Penilaian</th>
           <th class="text-end">Aksi</th>
@@ -32,7 +31,6 @@
           <td><code>{{ p.kode_periode }}</code></td>
           <td class="fw-semibold text-dark">{{ p.nama_periode }}</td>
           <td><span class="fw-semibold">{{ p.tahun }}</span></td>
-          <td><span class="badge bg-light text-dark border">{{ p.tahun_ajaran }}</span></td>
           <td>
             {% if p.is_active %}
               <span class="badge bg-success-subtle text-success border border-success-subtle">
@@ -57,7 +55,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="7" class="text-center py-4 text-muted">Belum ada master periode.</td>
+          <td colspan="6" class="text-center py-4 text-muted">Belum ada master periode.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -80,10 +78,6 @@
           <div class="mb-3">
             <label class="form-label fw-semibold small">Tahun <span class="text-danger">*</span></label>
             <input type="number" name="tahun" class="form-control" min="2020" max="2099" placeholder="Contoh: 2026" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label fw-semibold small">Tahun Ajaran (Opsional)</label>
-            <input type="text" name="tahun_ajaran" class="form-control" placeholder="Otomatis jika dikosongkan, mis. 2026/2027">
           </div>
           <div class="mb-3">
             <label class="form-label fw-semibold small">Deskripsi (Opsional)</label>
