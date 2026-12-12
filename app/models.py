@@ -140,12 +140,12 @@ class Periode(BaseModel):
     __tablename__ = 'periode'
 
     id              = db.Column(db.String(36), primary_key=True, default=gen_uuid)
-    kode_periode    = db.Column(db.String(30), unique=True, nullable=False, index=True)  # e.g. "2024-01"
-    nama_periode    = db.Column(db.String(100), nullable=False)  # e.g. "Januari 2024 (Semester Genap 2023/2024)"
-    bulan           = db.Column(db.SmallInteger, nullable=False, index=True)  # 1 - 12
-    tahun           = db.Column(db.Integer, nullable=False, index=True)       # e.g. 2024
-    tahun_ajaran    = db.Column(db.String(20), nullable=False, index=True)    # e.g. "2023/2024"
-    semester        = db.Column(db.String(10), nullable=False, index=True)    # "Ganjil" | "Genap"
+    kode_periode    = db.Column(db.String(30), unique=True, nullable=False, index=True)  # e.g. "2026" (tahunan)
+    nama_periode    = db.Column(db.String(100), nullable=False)  # e.g. "Periode Tahun 2026"
+    bulan           = db.Column(db.SmallInteger, nullable=False, index=True)  # tidak dipakai (periode tahunan) -> 12
+    tahun           = db.Column(db.Integer, nullable=False, index=True)       # e.g. 2026
+    tahun_ajaran    = db.Column(db.String(20), nullable=False, index=True)    # e.g. "2025/2026"
+    semester        = db.Column(db.String(10), nullable=False, index=True)    # selalu "Tahunan"
     tanggal_mulai   = db.Column(db.Date, nullable=True)
     tanggal_selesai = db.Column(db.Date, nullable=True)
     is_active       = db.Column(db.Boolean, default=True, nullable=False, index=True)
@@ -195,7 +195,7 @@ class Penilaian(BaseModel):
     siswa_id    = db.Column(db.String(36), db.ForeignKey('siswa.id', ondelete='CASCADE'), nullable=False, index=True)
     penilai_id  = db.Column(db.String(36), db.ForeignKey('pengguna.id', ondelete='RESTRICT'), nullable=False)
     periode_id  = db.Column(db.String(36), db.ForeignKey('periode.id', ondelete='RESTRICT'), nullable=True, index=True)
-    periode     = db.Column(db.String(30), nullable=False, index=True)   # contoh: "2024-01"
+    periode     = db.Column(db.String(30), nullable=False, index=True)   # contoh: "2026" (kode periode tahunan)
 
     # 12 Skor indikator (skala 1–4)
     IS1 = db.Column(db.SmallInteger, nullable=False)
@@ -245,6 +245,13 @@ class Penilaian(BaseModel):
     model_rel         = db.relationship('LogModel', foreign_keys=[model_id], backref=db.backref('penilaian_list', lazy='dynamic'))
     hasil_klasifikasi = db.relationship('HasilKlasifikasi', backref='penilaian', lazy='dynamic', cascade='all, delete-orphan')
     riwayat_revisi    = db.relationship('RiwayatPenilaian', backref='penilaian_asli', lazy='dynamic', cascade='all, delete-orphan', order_by='RiwayatPenilaian.revisi_ke.desc()')
+
+    @property
+    def is_simulasi(self) -> bool:
+        """True bila penilaian ini milik 5 siswa simulasi (S001-S005): tidak dipakai latih/uji."""
+        from app.ml.preprocess import is_simulasi
+        siswa_obj = getattr(self, 'siswa', None)
+        return bool(siswa_obj) and is_simulasi(getattr(siswa_obj, 'kode_siswa', None))
 
     def hitung_dan_kategorikan(self):
         """Hitung total dan kategori aspek dari 12 skor."""

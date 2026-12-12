@@ -25,7 +25,16 @@ from xhtml2pdf import pisa
 
 from app.auth.decorators import guru_bk_required
 from app.ml.c45 import LABEL_BAIK, LABEL_PP, C45Classifier
-from app.ml.preprocess import FITUR, N_LATIH_SLOVIN, N_UJI_SLOVIN, siapkan_dataset, validasi_skor
+from app.ml.preprocess import (
+    ANGKATAN_UJI,
+    FITUR,
+    N_LATIH_SLOVIN,
+    N_UJI_SLOVIN,
+    SIMULASI_KODE_SISWA,
+    is_simulasi,
+    siapkan_dataset,
+    validasi_skor,
+)
 from app.models import (
     AturanC45,
     AuditTrail,
@@ -52,6 +61,15 @@ def _parse_int(val: Any, default: int = 0) -> int:
         return default
 
 
+def _penilaian_berlabel_latih_uji():
+    """Penilaian berlabel yang boleh dipakai latih/uji (tanpa 5 data simulasi S001-S005)."""
+    return (
+        Penilaian.query.join(Siswa, Penilaian.siswa_id == Siswa.id)
+        .filter(Penilaian.label.isnot(None), Siswa.kode_siswa.notin_(SIMULASI_KODE_SISWA))
+        .all()
+    )
+
+
 def prediksikan_penilaian(penilaian: Penilaian, user_id: str | None = None) -> None:
     """Jalankan klasifikasi C4.5 otomatis untuk satu penilaian jika ada model aktif."""
     model_terbaru = LogModel.query.order_by(LogModel.created_at.desc()).first()
@@ -75,13 +93,13 @@ def prediksikan_penilaian(penilaian: Penilaian, user_id: str | None = None) -> N
                 clf = None
 
         if not clf or not clf.root:
-            penilaian_berlabel = Penilaian.query.filter(Penilaian.label.isnot(None)).all()
+            penilaian_berlabel = _penilaian_berlabel_latih_uji()
             if len(penilaian_berlabel) < 5:
                 return
             data_latih, _, _ = siapkan_dataset(
                 penilaian_berlabel,
                 random_state=42,
-                target_angkatan_uji=2025,
+                target_angkatan_uji=ANGKATAN_UJI,
                 n_latih_slovin=N_LATIH_SLOVIN,
                 n_uji_slovin=N_UJI_SLOVIN,
             )
@@ -182,14 +200,11 @@ def penilaian_list():
     search = request.args.get('search', '').strip()
     periode_id = request.args.get('periode_id', '').strip()
     periode = request.args.get('periode', '').strip()
-    tahun_ajaran = request.args.get('tahun_ajaran', '').strip()
-    semester = request.args.get('semester', '').strip()
-    bulan = request.args.get('bulan', type=int)
-    tahun = request.args.get('tahun', type=int)
     kelas = request.args.get('kelas', '').strip()
     angkatan = request.args.get('angkatan', type=int)
     label = request.args.get('label', '').strip()
     prediksi = request.args.get('prediksi', '').strip()
+    simulasi = request.args.get('simulasi', '').strip()   # '' | 'ya' | 'tidak'
 
     # Join Siswa dan Periode untuk mendukung multi-periode filter lengkap
     query = Penilaian.query.join(Siswa, Penilaian.siswa_id == Siswa.id).outerjoin(Periode, Penilaian.periode_id == Periode.id)
@@ -199,14 +214,6 @@ def penilaian_list():
     filter_periode = periode_id or periode
     if filter_periode:
         query = query.filter((Penilaian.periode_id == filter_periode) | (Penilaian.periode == filter_periode))
-    if tahun_ajaran:
-        query = query.filter(Periode.tahun_ajaran == tahun_ajaran)
-    if semester:
-        query = query.filter(Periode.semester == semester)
-    if bulan:
-        query = query.filter(Periode.bulan == bulan)
-    if tahun:
-        query = query.filter(Periode.tahun == tahun)
     if kelas:
         query = query.filter(Siswa.kelas == kelas)
     if angkatan:
@@ -215,13 +222,16 @@ def penilaian_list():
         query = query.filter(Penilaian.label == label)
     if prediksi:
         query = query.filter(Penilaian.prediksi_c45 == prediksi)
+    if simulasi == 'ya':
+        query = query.filter(Siswa.kode_siswa.in_(SIMULASI_KODE_SISWA))
+    elif simulasi == 'tidak':
+        query = query.filter(Siswa.kode_siswa.notin_(SIMULASI_KODE_SISWA))
 
     pagination = query.order_by(Penilaian.periode.desc(), Siswa.kode_siswa.asc()).paginate(page=page, per_page=20, error_out=False)
 
     # Hanya periode aktif yang ditampilkan di dropdown
     daftar_master_periode = Periode.query.filter_by(is_active=True).order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()
     daftar_periode = [p.kode_periode for p in daftar_master_periode]
-    daftar_tahun_ajaran = [r[0] for r in db.session.query(Periode.tahun_ajaran).distinct().order_by(Periode.tahun_ajaran.desc()).all() if r[0]]
     daftar_kelas = [r[0] for r in db.session.query(Siswa.kelas).distinct().order_by(Siswa.kelas).all() if r[0]]
     daftar_angkatan = [r[0] for r in db.session.query(Siswa.angkatan).distinct().order_by(Siswa.angkatan.desc()).all() if r[0]]
 
@@ -231,17 +241,14 @@ def penilaian_list():
         search=search,
         periode=filter_periode,
         periode_id=periode_id,
-        tahun_ajaran=tahun_ajaran,
-        semester=semester,
-        bulan=bulan,
-        tahun=tahun,
         kelas=kelas,
         angkatan=angkatan,
         label=label,
         prediksi=prediksi,
+        simulasi=simulasi,
+        simulasi_kode=sorted(SIMULASI_KODE_SISWA),
         daftar_master_periode=daftar_master_periode,
         daftar_periode=daftar_periode,
-        daftar_tahun_ajaran=daftar_tahun_ajaran,
         daftar_kelas=daftar_kelas,
         daftar_angkatan=daftar_angkatan
     )
@@ -593,7 +600,7 @@ def penilaian_tambah():
             KS2=_parse_int(form_data.get('KS2')),
             KS3=_parse_int(form_data.get('KS3')),
             label=label,
-            is_training=(label is not None),
+            is_training=(label is not None) and not is_simulasi(kode_siswa),
             versi_revisi=1
         )
         penilaian.hitung_dan_kategorikan()
@@ -641,6 +648,42 @@ def penilaian_detail(id):
         daftar_pengamatan=daftar_pengamatan,
         riwayat_revisi=riwayat_revisi
     )
+
+
+@bk_bp.route('/penilaian/<id>/simulasi', methods=['POST'])
+@guru_bk_required
+def penilaian_simulasi(id):
+    """Coba prediksi C4.5 untuk salah satu dari 5 data simulasi (S001-S005).
+
+    Hanya menyimpan hasil prediksi; tidak mengubah data latih/uji maupun melatih ulang model.
+    """
+    p = Penilaian.query.get_or_404(id)
+    if not p.is_simulasi:
+        flash('Prediksi simulasi hanya tersedia untuk 5 data simulasi (S001–S005).', 'warning')
+        return redirect(url_for('bk.penilaian_list'))
+
+    if not LogModel.query.first():
+        flash('Belum ada model C4.5 yang dilatih. Latih model terlebih dahulu.', 'warning')
+        return redirect(url_for('bk.model_index'))
+
+    prediksikan_penilaian(p, user_id=str(getattr(current_user, 'id', '')))
+
+    catat_audit(
+        aksi='SIMULASI_PREDIKSI',
+        tabel='penilaian',
+        record_id=p.id,
+        keterangan=f"Simulasi prediksi C4.5 siswa {p.siswa.kode_siswa}: {p.prediksi_c45} (label aktual: {p.label or '-'})",
+        user=current_user,
+        ip_address=request.remote_addr,
+        user_agent=request.user_agent.string
+    )
+    db.session.commit()
+    flash(
+        f'Simulasi {p.siswa.kode_siswa}: prediksi C4.5 = {p.prediksi_c45} '
+        f'(label aktual: {p.label or "-"}, model {p.versi_model}).',
+        'success'
+    )
+    return redirect(url_for('bk.penilaian_list', simulasi='ya'))
 
 
 # ── Catatan Pengamatan Wali Kelas untuk Guru BK ─────────────────────────────
@@ -712,7 +755,7 @@ def penilaian_edit(id):
         p.KS2 = _parse_int(form_data.get('KS2'))
         p.KS3 = _parse_int(form_data.get('KS3'))
         p.label = label
-        p.is_training = (label is not None)
+        p.is_training = (label is not None) and not p.is_simulasi
 
         p.hitung_dan_kategorikan()
 
@@ -772,7 +815,7 @@ def penilaian_hapus(id):
 @guru_bk_required
 def model_index():
     riwayat_model = LogModel.query.order_by(LogModel.created_at.desc()).all()
-    penilaian_berlabel = Penilaian.query.filter(Penilaian.label.isnot(None)).count()
+    penilaian_berlabel = len(_penilaian_berlabel_latih_uji())
     aturan_aktif = AturanC45.query.count()
 
     model_aktif = riwayat_model[0] if riwayat_model else None
@@ -853,12 +896,12 @@ def model_pohon(versi):
             tree_text = ""
 
     if not tree_dict:
-        penilaian_list = Penilaian.query.filter(Penilaian.label.isnot(None)).all()
+        penilaian_list = _penilaian_berlabel_latih_uji()
         if penilaian_list and len(penilaian_list) >= 5:
             data_latih, _, _ = siapkan_dataset(
                 penilaian_list,
                 random_state=42,
-                target_angkatan_uji=2025,
+                target_angkatan_uji=ANGKATAN_UJI,
                 n_latih_slovin=N_LATIH_SLOVIN,
                 n_uji_slovin=N_UJI_SLOVIN,
             )
@@ -870,13 +913,13 @@ def model_pohon(versi):
             db.session.commit()
 
     tabel_akar = None
-    penilaian_list = Penilaian.query.filter(Penilaian.label.isnot(None)).all()
+    penilaian_list = _penilaian_berlabel_latih_uji()
     if penilaian_list and len(penilaian_list) >= 5:
         try:
             data_latih, _, _ = siapkan_dataset(
                 penilaian_list,
                 random_state=42,
-                target_angkatan_uji=2025,
+                target_angkatan_uji=ANGKATAN_UJI,
                 n_latih_slovin=N_LATIH_SLOVIN,
                 n_uji_slovin=N_UJI_SLOVIN,
             )
@@ -907,7 +950,8 @@ def model_aturan(versi):
 @guru_bk_required
 def model_latih():
     # Latih model C4.5 jika sudah ada data berlabel sufficient
-    penilaian_list = Penilaian.query.filter(Penilaian.label.isnot(None)).all()
+    # 5 data simulasi (S001-S005) tidak ikut dilatih maupun diuji
+    penilaian_list = _penilaian_berlabel_latih_uji()
     
     if len(penilaian_list) < 5:
         flash(f'Jumlah data berlabel tidak cukup ({len(penilaian_list)}). Butuh minimal 5 data untuk melatih model.', 'danger')
@@ -920,7 +964,7 @@ def model_latih():
         data_latih, data_uji, lap = siapkan_dataset(
             penilaian_list,
             random_state=42,
-            target_angkatan_uji=2025,
+            target_angkatan_uji=ANGKATAN_UJI,
             n_latih_slovin=N_LATIH_SLOVIN,
             n_uji_slovin=N_UJI_SLOVIN,
         )
@@ -1100,7 +1144,7 @@ def klasifikasi_jalankan():
             clf = None
 
     if not clf or not clf.root:
-        penilaian_berlabel = Penilaian.query.filter(Penilaian.label.isnot(None)).all()
+        penilaian_berlabel = _penilaian_berlabel_latih_uji()
         if len(penilaian_berlabel) < 5:
             flash(f'Jumlah data berlabel tidak cukup ({len(penilaian_berlabel)}) untuk membangun model klasifikasi. Minimal 5 data berlabel diperlukan.', 'danger')
             return redirect(url_for('bk.model_index'))
@@ -1108,7 +1152,7 @@ def klasifikasi_jalankan():
             data_latih, _, _ = siapkan_dataset(
                 penilaian_berlabel,
                 random_state=42,
-                target_angkatan_uji=2025,
+                target_angkatan_uji=ANGKATAN_UJI,
                 n_latih_slovin=N_LATIH_SLOVIN,
                 n_uji_slovin=N_UJI_SLOVIN,
             )
@@ -1122,7 +1166,13 @@ def klasifikasi_jalankan():
         joblib.dump(clf, model_path)
         db.session.commit()
 
-    penilaian_target = Penilaian.query.filter_by(periode=periode).all() if periode else Penilaian.query.all()
+    # Data simulasi (S001-S005) diprediksi terpisah lewat menu Penilaian, bukan klasifikasi massal
+    query_target = Penilaian.query.join(Siswa, Penilaian.siswa_id == Siswa.id).filter(
+        Siswa.kode_siswa.notin_(SIMULASI_KODE_SISWA)
+    )
+    if periode:
+        query_target = query_target.filter(Penilaian.periode == periode)
+    penilaian_target = query_target.all()
 
     count_sukses = 0
     current_uid = getattr(current_user, 'id', None)
@@ -1199,14 +1249,12 @@ def klasifikasi_tinjau(id):
 def laporan_index():
     daftar_master_periode = Periode.query.order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()
     daftar_periode = [p.kode_periode for p in daftar_master_periode]
-    daftar_tahun_ajaran = [r[0] for r in db.session.query(Periode.tahun_ajaran).distinct().order_by(Periode.tahun_ajaran.desc()).all() if r[0]]
     daftar_kelas = [r[0] for r in db.session.query(Siswa.kelas).distinct().order_by(Siswa.kelas).all() if r[0]]
     daftar_angkatan = [r[0] for r in db.session.query(Siswa.angkatan).distinct().order_by(Siswa.angkatan.desc()).all() if r[0]]
     return render_template(
         'bk/laporan.html',
         daftar_master_periode=daftar_master_periode,
         daftar_periode=daftar_periode,
-        daftar_tahun_ajaran=daftar_tahun_ajaran,
         daftar_kelas=daftar_kelas,
         daftar_angkatan=daftar_angkatan
     )
@@ -1216,10 +1264,6 @@ def laporan_index():
 @guru_bk_required
 def laporan_excel():
     periode_input = request.args.get('periode_id', '').strip() or request.args.get('periode', '').strip()
-    tahun_ajaran = request.args.get('tahun_ajaran', '').strip()
-    semester = request.args.get('semester', '').strip()
-    bulan = request.args.get('bulan', type=int)
-    tahun = request.args.get('tahun', type=int)
     kelas = request.args.get('kelas', '').strip()
     angkatan = request.args.get('angkatan', type=int)
     label = request.args.get('label', '').strip()
@@ -1228,14 +1272,6 @@ def laporan_excel():
     query = Penilaian.query.join(Siswa, Penilaian.siswa_id == Siswa.id).outerjoin(Periode, Penilaian.periode_id == Periode.id).outerjoin(HasilKlasifikasi)
     if periode_input:
         query = query.filter((Penilaian.periode_id == periode_input) | (Penilaian.periode == periode_input))
-    if tahun_ajaran:
-        query = query.filter(Periode.tahun_ajaran == tahun_ajaran)
-    if semester:
-        query = query.filter(Periode.semester == semester)
-    if bulan:
-        query = query.filter(Periode.bulan == bulan)
-    if tahun:
-        query = query.filter(Periode.tahun == tahun)
     if kelas:
         query = query.filter(Siswa.kelas == kelas)
     if angkatan:
@@ -1299,10 +1335,6 @@ def laporan_excel():
 @guru_bk_required
 def laporan_pdf():
     periode_input = request.args.get('periode_id', '').strip() or request.args.get('periode', '').strip()
-    tahun_ajaran = request.args.get('tahun_ajaran', '').strip()
-    semester = request.args.get('semester', '').strip()
-    bulan = request.args.get('bulan', type=int)
-    tahun = request.args.get('tahun', type=int)
     kelas = request.args.get('kelas', '').strip()
     angkatan = request.args.get('angkatan', type=int)
     label = request.args.get('label', '').strip()
@@ -1311,14 +1343,6 @@ def laporan_pdf():
     query = Penilaian.query.join(Siswa, Penilaian.siswa_id == Siswa.id).outerjoin(Periode, Penilaian.periode_id == Periode.id).outerjoin(HasilKlasifikasi)
     if periode_input:
         query = query.filter((Penilaian.periode_id == periode_input) | (Penilaian.periode == periode_input))
-    if tahun_ajaran:
-        query = query.filter(Periode.tahun_ajaran == tahun_ajaran)
-    if semester:
-        query = query.filter(Periode.semester == semester)
-    if bulan:
-        query = query.filter(Periode.bulan == bulan)
-    if tahun:
-        query = query.filter(Periode.tahun == tahun)
     if kelas:
         query = query.filter(Siswa.kelas == kelas)
     if angkatan:

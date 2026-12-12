@@ -93,12 +93,12 @@ def run_tests():
     assert res_aturan.status_code == 200
 
     # Test Excel Export
-    res_excel = test_client.get('/bk/laporan/excel?periode=2024-01')
+    res_excel = test_client.get('/bk/laporan/excel?periode=2026')
     print(f"   - GET /bk/laporan/excel -> Status {res_excel.status_code}, {len(res_excel.data)} bytes ({'OK' if res_excel.status_code == 200 and len(res_excel.data) > 1000 else 'FAIL'})")
     assert res_excel.status_code == 200
 
     # Test PDF Export
-    res_pdf = test_client.get('/bk/laporan/pdf?periode=2024-01')
+    res_pdf = test_client.get('/bk/laporan/pdf?periode=2026')
     print(f"   - GET /bk/laporan/pdf -> Status {res_pdf.status_code}, {len(res_pdf.data)} bytes ({'OK' if res_pdf.status_code == 200 and len(res_pdf.data) > 1000 else 'FAIL'})")
     assert res_pdf.status_code == 200
 
@@ -132,8 +132,14 @@ def run_tests():
 
     # Test Kepsek Data Penilaian Siswa
     res_ks_penilaian = test_client.get('/kepsek/penilaian')
-    print(f"   - GET /kepsek/penilaian -> Status {res_ks_penilaian.status_code} ({'OK' if res_ks_penilaian.status_code == 200 and b'S001' in res_ks_penilaian.data else 'FAIL'})")
-    assert res_ks_penilaian.status_code == 200
+    # Kepala Sekolah hanya melihat data agregat: kode/nama siswa harus disembunyikan (privasi)
+    ks_ok = (
+        res_ks_penilaian.status_code == 200
+        and b'MM A' in res_ks_penilaian.data
+        and b'S001' not in res_ks_penilaian.data
+    )
+    print(f"   - GET /kepsek/penilaian -> Status {res_ks_penilaian.status_code} ({'OK' if ks_ok else 'FAIL'})")
+    assert ks_ok
 
     # Test Kepsek Laporan Index
     res_ks_laporan = test_client.get('/kepsek/laporan')

@@ -4,7 +4,7 @@ Seed script database MySQL untuk Sistem Monitoring Sosial & Emosional Siswa.
 Sumber data: dataset.xlsx
 1. Inisialisasi tabel di database 'algoritma'
 2. Buat akun default untuk 4 peran
-3. Import 200 siswa dengan kode anonim (S001–S200)
+3. Import 200 siswa (S001-S005 = data simulasi) dengan kode anonim (S001–S200)
 4. Import 200 penilaian lengkap (12 skor + kategori aspek + label)
 5. Latih model C4.5 awal dan buat aturan JIKA-MAKA + hasil klasifikasi
 """
@@ -21,7 +21,16 @@ import joblib
 import openpyxl
 
 from app.ml.c45 import C45Classifier
-from app.ml.preprocess import FITUR, N_LATIH_SLOVIN, N_UJI_SLOVIN, siapkan_dataset
+from app.ml.preprocess import (
+    ANGKATAN_UJI,
+    FITUR,
+    KODE_PERIODE_UTAMA,
+    N_LATIH_SLOVIN,
+    N_UJI_SLOVIN,
+    PERIODE_AWAL,
+    is_simulasi,
+    siapkan_dataset,
+)
 from app.models import (
     AturanC45,
     AuditTrail,
@@ -83,34 +92,17 @@ def seed():
 
         # 3. Master Periode (Perhitungan per tahun)
         print("3. Membuat master periode tahunan...")
+        # Periode monitoring TAHUNAN, dimulai 2026: penilaian dilakukan pada akhir
+        # semester genap 2026 untuk angkatan 2025. Tidak ada periode bulanan/semesteran.
         daftar_periode = [
             {
-                'kode_periode': '2023',
-                'nama_periode': 'Periode Tahun 2023',
-                'bulan': 12, 'tahun': 2023, 'tahun_ajaran': '2023/2024', 'semester': 'Tahunan',
-                'tanggal_mulai': date(2023, 1, 1), 'tanggal_selesai': date(2023, 12, 31),
-                'is_active': False, 'deskripsi': 'Evaluasi tahunan 2023'
-            },
-            {
-                'kode_periode': '2024',
-                'nama_periode': 'Periode Tahun 2024',
-                'bulan': 12, 'tahun': 2024, 'tahun_ajaran': '2024/2025', 'semester': 'Tahunan',
-                'tanggal_mulai': date(2024, 1, 1), 'tanggal_selesai': date(2024, 12, 31),
-                'is_active': False, 'deskripsi': 'Evaluasi tahunan 2024'
-            },
-            {
-                'kode_periode': '2025',
-                'nama_periode': 'Periode Tahun 2025',
-                'bulan': 12, 'tahun': 2025, 'tahun_ajaran': '2025/2026', 'semester': 'Tahunan',
-                'tanggal_mulai': date(2025, 1, 1), 'tanggal_selesai': date(2025, 12, 31),
-                'is_active': True, 'deskripsi': 'Periode evaluasi utama tahun 2025 (awal tahun data uji 2025)'
-            },
-            {
-                'kode_periode': '2026',
-                'nama_periode': 'Periode Tahun 2026',
-                'bulan': 12, 'tahun': 2026, 'tahun_ajaran': '2026/2027', 'semester': 'Tahunan',
-                'tanggal_mulai': date(2026, 1, 1), 'tanggal_selesai': date(2026, 12, 31),
-                'is_active': True, 'deskripsi': 'Evaluasi tahunan 2026'
+                'kode_periode': KODE_PERIODE_UTAMA,
+                'nama_periode': f'Periode Tahun {PERIODE_AWAL}',
+                'bulan': 12, 'tahun': PERIODE_AWAL, 'tahun_ajaran': f'{PERIODE_AWAL - 1}/{PERIODE_AWAL}',
+                'semester': 'Tahunan',
+                'tanggal_mulai': date(PERIODE_AWAL, 1, 1), 'tanggal_selesai': date(PERIODE_AWAL, 12, 31),
+                'is_active': True,
+                'deskripsi': 'Evaluasi tahunan 2026 (penilaian akhir semester genap, angkatan 2025)'
             },
         ]
 
@@ -295,14 +287,15 @@ def seed():
             penilaian = Penilaian(
                 siswa_id=siswa.id,
                 penilai_id=guru_bk.id,
-                periode_id=periode_map['2025'].id,
-                periode='2025',
+                periode_id=periode_map[KODE_PERIODE_UTAMA].id,
+                periode=KODE_PERIODE_UTAMA,
                 IS1=IS1, IS2=IS2, IS3=IS3,
                 RE1=RE1, RE2=RE2, RE3=RE3,
                 EM1=EM1, EM2=EM2, EM3=EM3,
                 KS1=KS1, KS2=KS2, KS3=KS3,
                 label=label_sheet,
-                is_training=True
+                # 5 baris pertama (S001-S005) = data simulasi, bukan data latih/uji
+                is_training=not is_simulasi(kode)
             )
             penilaian.hitung_dan_kategorikan()
             db.session.add(penilaian)
@@ -312,11 +305,11 @@ def seed():
         print(f"   ✓ {no_siswa} data siswa & penilaian berhasil disimpan.")
 
         # 7. Latih model C4.5 awal (Rumus Slovin e=5%: 134 latih, 61 uji Angkatan 2025)
-        print("7. Melatih model C4.5 awal (Slovin 134 latih : 61 uji Angkatan 2025)...")
+        print("7. Melatih model C4.5 awal (Slovin 134 latih : 61 uji Angkatan 2025; 5 data simulasi disisihkan)...")
         data_latih, data_uji, _lap = siapkan_dataset(
             penilaian_list,
             random_state=42,
-            target_angkatan_uji=2025,
+            target_angkatan_uji=ANGKATAN_UJI,
             n_latih_slovin=N_LATIH_SLOVIN,
             n_uji_slovin=N_UJI_SLOVIN,
         )
@@ -379,7 +372,7 @@ def seed():
             versi_model=versi,
             n_latih=len(data_latih),
             n_uji=len(data_uji),
-            angkatan_uji=2025,
+            angkatan_uji=ANGKATAN_UJI,
             akurasi=metrik['akurasi'],
             presisi=metrik['presisi'],
             recall=metrik['recall'],
@@ -399,7 +392,9 @@ def seed():
                 'n_uji': N_UJI_SLOVIN,
                 'random_state': 42,
                 'stratified': True,
-                'target_angkatan_uji': 2025,
+                'target_angkatan_uji': ANGKATAN_UJI,
+                'n_simulasi': _lap.get('n_simulasi', 0),
+                'kode_simulasi': _lap.get('kode_simulasi', []),
                 'file_model': f'{versi}.joblib',
             }),
             detail_data_uji=json.dumps(detail_uji),
@@ -409,8 +404,11 @@ def seed():
         db.session.flush()
 
         # 8. Jalankan klasifikasi awal pada seluruh 200 data
-        print("8. Menyimpan hasil klasifikasi C4.5 untuk 200 siswa...")
+        print("8. Menyimpan hasil klasifikasi C4.5 untuk 195 siswa (5 data simulasi tidak diprediksi)...")
         for penilaian_item in penilaian_list:
+            # Data simulasi dicoba terpisah lewat menu Penilaian
+            if is_simulasi(penilaian_item.siswa.kode_siswa):
+                continue
             row_data = {
                 'Interaksi Sosial': penilaian_item.kat_IS,
                 'Regulasi Emosi': penilaian_item.kat_RE,

@@ -160,7 +160,7 @@
               <li>{{ dist_uji_dict.get('Baik', 0) }} Baik</li>
               <li>{{ dist_uji_dict.get('Perlu Pendampingan', 0) }} Perlu Pendampingan</li>
             </ul>
-            <p class="text-muted small">Sumber: Angkatan {{ model_aktif.angkatan_uji or 2025 }}: {{ model_aktif.n_uji }} data uji setelah dikurangi 5 simulasi Bab 3.</p>
+            <p class="text-muted small">Sumber: Angkatan {{ model_aktif.angkatan_uji or 2025 }}: {{ model_aktif.n_uji }} data uji (5 data simulasi S001–S005 tidak ikut dilatih maupun diuji).</p>
           </div>
         </div>
         

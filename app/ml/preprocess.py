@@ -13,7 +13,23 @@ KOLOM_SKOR = ['IS1', 'IS2', 'IS3', 'RE1', 'RE2', 'RE3', 'EM1', 'EM2', 'EM3', 'KS
 # Konstanta Pembagian Data — Rumus Slovin (N=200, e=5%)
 # n = 200 / (1 + 200 × 0.05²) = 200 / 1.5 ≈ 133.33 → dibulatkan ke atas = 134
 N_LATIH_SLOVIN = 134   # Data latih (dari rumus Slovin)
-N_UJI_SLOVIN   = 61    # Data uji  = (200 - 134) - 5 simulasi Bab 3 = 61
+N_UJI_SLOVIN   = 61    # Data uji  = (200 - 134) - 5 simulasi = 61
+N_SIMULASI     = 5     # Data simulasi prediksi C4.5 (baris 1-5 dataset asli)
+
+# 5 baris pertama dataset asli (baris 1-5 -> S001-S005) disisihkan khusus untuk
+# simulasi prediksi C4.5. Tidak pernah masuk data latih maupun data uji.
+SIMULASI_KODE_SISWA = frozenset({'S001', 'S002', 'S003', 'S004', 'S005'})
+
+# Periode monitoring bersifat tahunan; pencatatan dimulai 2026 (penilaian akhir
+# semester genap 2026 untuk angkatan 2025).
+PERIODE_AWAL = 2026
+KODE_PERIODE_UTAMA = '2026'
+ANGKATAN_UJI = 2025
+
+
+def is_simulasi(kode_siswa: str | None) -> bool:
+    """True bila kode siswa termasuk 5 data simulasi (S001-S005)."""
+    return kode_siswa in SIMULASI_KODE_SISWA
 
 
 def kat_interaksi_sosial(total: int) -> str:
@@ -131,7 +147,8 @@ def siapkan_dataset(
     """
     Menyiapkan dataset latih dan uji sesuai Rumus Slovin (Batas Kesalahan 5%).
     Populasi: 200 siswa → Slovin → 134 data latih.
-    Sisa 200 - 134 = 66, dikurangi 5 data simulasi Bab 3 → 61 data uji.
+    Sisa 200 - 134 = 66, dikurangi 5 data simulasi (S001-S005) → 61 data uji.
+    Data simulasi SELALU disisihkan dan tidak dipakai untuk latih maupun uji.
     Data uji diambil dari Angkatan 2025 (jika tersedia ≥ 61 data).
     Jika data Angkatan 2025 < 61, diambil tambahan dari angkatan lain yang belum
     dipakai sebagai data latih maupun simulasi.
@@ -144,25 +161,30 @@ def siapkan_dataset(
         target_angkatan_uji : angkatan prioritas untuk data uji (default 2025).
         n_latih_slovin : jumlah data latih dari Slovin (default 134).
         n_uji_slovin   : jumlah data uji efektif setelah dikurangi simulasi
-                         (default 61 = 66 - 5 simulasi Bab 3).
+                         (default 61 = 66 - 5 simulasi).
     """
-    dataset = [penilaian_ke_fitur(p) for p in penilaian_list if p.label]
+    dataset_semua = [penilaian_ke_fitur(p) for p in penilaian_list if p.label]
+
+    # Pisahkan 5 data simulasi (S001-S005) agar tidak pernah masuk data latih maupun data uji
+    data_simulasi = [d for d in dataset_semua if is_simulasi(d.get('kode_siswa'))]
+    dataset = [d for d in dataset_semua if not is_simulasi(d.get('kode_siswa'))]
 
     if len(dataset) < 5:
-        raise ValueError(f"Jumlah data berlabel tidak mencukupi: {len(dataset)} baris (minimal 5).")
+        raise ValueError(f"Jumlah data berlabel (di luar data simulasi) tidak mencukupi: {len(dataset)} baris (minimal 5).")
 
-    # Gunakan nilai Slovin sebagai default jika total dataset ≥ 200
+    # Pakai pembagian Slovin (134 latih : 61 uji) bila 195 data latih+uji tersedia penuh
     total = len(dataset)
-    if total >= 200:
+    pakai_slovin = total >= (n_latih_slovin + n_uji_slovin)
+    if pakai_slovin:
         n_uji = n_uji_slovin
     else:
-        # Fallback proporsional jika dataset belum penuh 200
+        # Fallback proporsional jika dataset belum penuh 195
         if isinstance(test_size, float) and test_size is not None:
             n_uji = max(1, int(round(total * test_size)))
         elif isinstance(test_size, int) and test_size is not None:
             n_uji = int(test_size)
         else:
-            n_uji = max(1, int(round(total * (n_uji_slovin / 200))))
+            n_uji = max(1, int(round(total * (n_uji_slovin / (n_latih_slovin + n_uji_slovin)))))
 
     # Bila diminta data uji dari angkatan tertentu (default 2025)
     pakai_angkatan_target = False
@@ -258,10 +280,12 @@ def siapkan_dataset(
         data_uji = [dataset[i] for i in idx_uji]
 
     laporan = {
-        'total': len(dataset),
+        'total': len(dataset_semua),
         'n_latih': len(data_latih),
         'n_uji': len(data_uji),
-        'metode_pembagian': 'Rumus Slovin (e=5%) – 134 Latih : 61 Uji' if total >= 200 else 'Proporsional',
+        'n_simulasi': len(data_simulasi),
+        'kode_simulasi': sorted(d.get('kode_siswa', '') for d in data_simulasi),
+        'metode_pembagian': 'Rumus Slovin (e=5%) – 134 Latih : 61 Uji (+ 5 Simulasi)' if pakai_slovin else 'Proporsional',
         'target_angkatan_uji': target_angkatan_uji if pakai_angkatan_target else None,
         'dist_latih': dict(Counter(d[LABEL_COL] for d in data_latih)),
         'dist_uji': dict(Counter(d[LABEL_COL] for d in data_uji)),

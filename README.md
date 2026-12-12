@@ -35,9 +35,10 @@ SIMONSEM adalah aplikasi web berbasis Flask dan MySQL yang digunakan untuk meman
   $$n = \frac{200}{1 + 200 \times (0.05)^2} = \frac{200}{1.5} \approx 133.33 \rightarrow 134 \text{ data latih}$$
   - **Data Latih**: 134 data.
   - **Data Uji**: $200 - 134 - 5 \text{ (data simulasi)} = 61$ data (diprioritaskan dari Angkatan 2025).
+  - **Data Simulasi**: 5 baris pertama dataset asli (`S001`–`S005`) disisihkan khusus untuk mencoba prediksi C4.5. Tidak masuk data latih maupun uji (hanya 195 data dipakai latih + uji). Kelimanya tetap tampil di menu Penilaian Guru BK (badge *Simulasi*, filter *Jenis Data*, tombol ▶ untuk prediksi).
 - **Persistensi Model**: Model C4.5 yang telah dilatih disimpan dalam format `.joblib` pada `app/static/models/`.
 - **Evaluasi**: Menggunakan *Confusion Matrix* dan akurasi untuk menguji kecocokan sistem terhadap dataset.
-- **Periode Perhitungan**: Dilakukan per tahun pada akhir semester (periode utama tahun 2025).
+- **Periode Monitoring**: Tahunan (bukan bulanan/semesteran). Pencatatan dimulai **tahun 2026**: penilaian angkatan 2025 dilakukan pada akhir semester genap 2026 (kode periode `2026`).
 
 ---
 

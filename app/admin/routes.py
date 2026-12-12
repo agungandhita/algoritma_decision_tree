@@ -409,8 +409,8 @@ def periode_tambah():
     tahun_ajaran = request.form.get('tahun_ajaran', '').strip()
     deskripsi = request.form.get('deskripsi', '').strip()
 
-    if not tahun or tahun < 2000 or tahun > 2100:
-        flash('Tahun periode wajib diisi dengan angka tahun yang valid (mis. 2026).', 'danger')
+    if not tahun or tahun < 2026 or tahun > 2100:
+        flash('Tahun periode wajib diisi dengan angka tahun yang valid (mulai 2026).', 'danger')
         return redirect(url_for('admin.periode_list'))
 
     kode_periode = str(tahun)
@@ -419,7 +419,7 @@ def periode_tambah():
         return redirect(url_for('admin.periode_list'))
 
     if not tahun_ajaran:
-        tahun_ajaran = f'{tahun}/{tahun + 1}'
+        tahun_ajaran = f'{tahun - 1}/{tahun}'   # penilaian akhir semester genap
 
     nama_periode = f'Periode Tahun {tahun}'
 

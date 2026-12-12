@@ -44,7 +44,7 @@ class Config:
 
     # Pembagian Data — Rumus Slovin (N=200, e=5%)
     # n = 200 / (1 + 200×0.05²) = 134 → Data Latih
-    # Data Uji = (200 − 134) − 5 simulasi Bab 3 = 61
+    # Data Uji = (200 − 134) − 5 simulasi = 61
     N_LATIH_SLOVIN = 134
     N_UJI_SLOVIN   = 61
 
