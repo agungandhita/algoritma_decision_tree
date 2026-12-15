@@ -92,11 +92,6 @@ def run_tests():
     print(f"   - GET /bk/model/{versi}/aturan -> Status {res_aturan.status_code} ({'OK' if res_aturan.status_code == 200 else 'FAIL'})")
     assert res_aturan.status_code == 200
 
-    # Test Excel Export
-    res_excel = test_client.get('/bk/laporan/excel?periode=2026')
-    print(f"   - GET /bk/laporan/excel -> Status {res_excel.status_code}, {len(res_excel.data)} bytes ({'OK' if res_excel.status_code == 200 and len(res_excel.data) > 1000 else 'FAIL'})")
-    assert res_excel.status_code == 200
-
     # Test PDF Export
     res_pdf = test_client.get('/bk/laporan/pdf?periode=2026')
     print(f"   - GET /bk/laporan/pdf -> Status {res_pdf.status_code}, {len(res_pdf.data)} bytes ({'OK' if res_pdf.status_code == 200 and len(res_pdf.data) > 1000 else 'FAIL'})")
@@ -145,11 +140,6 @@ def run_tests():
     res_ks_laporan = test_client.get('/kepsek/laporan')
     print(f"   - GET /kepsek/laporan -> Status {res_ks_laporan.status_code} ({'OK' if res_ks_laporan.status_code == 200 and b'Cetak & Ekspor Laporan Monitoring' in res_ks_laporan.data else 'FAIL'})")
     assert res_ks_laporan.status_code == 200
-
-    # Test Kepsek Laporan Excel Export
-    res_ks_excel = test_client.get('/kepsek/laporan/excel')
-    print(f"   - GET /kepsek/laporan/excel -> Status {res_ks_excel.status_code}, {len(res_ks_excel.data)} bytes ({'OK' if res_ks_excel.status_code == 200 and len(res_ks_excel.data) > 1000 else 'FAIL'})")
-    assert res_ks_excel.status_code == 200
 
     # Test Kepsek Laporan PDF Export
     res_ks_pdf = test_client.get('/kepsek/laporan/pdf')

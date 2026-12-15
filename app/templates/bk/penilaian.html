@@ -28,15 +28,6 @@ Data Penilaian Siswa
   </div>
 </div>
 
-<div class="alert alert-info border-0 shadow-sm py-2 small d-flex align-items-center justify-content-between" role="note">
-  <span>
-    <i class="bi bi-flask me-1"></i>
-    <strong>5 data simulasi</strong> ({{ simulasi_kode|join(', ') }}) disisihkan dari pelatihan &amp; pengujian model.
-    Gunakan tombol <i class="bi bi-play-circle"></i> pada barisnya untuk mencoba prediksi C4.5 secara terpisah.
-  </span>
-  <a href="{{ url_for('bk.penilaian_list', simulasi='ya') }}" class="btn btn-sm btn-outline-info">Tampilkan data simulasi</a>
-</div>
-
 <!-- Filter Bar (periode tahunan) -->
 <div class="card mb-4 shadow-sm border-0">
   <div class="card-body p-3 bg-light rounded">
@@ -84,14 +75,6 @@ Data Penilaian Siswa
           <option value="Perlu Pendampingan" {% if prediksi == 'Perlu Pendampingan' %}selected{% endif %}>Perlu Pendampingan</option>
         </select>
       </div>
-      <div class="col-md-2">
-        <label class="form-label small fw-semibold text-secondary mb-1">Jenis Data</label>
-        <select class="form-select form-select-sm" name="simulasi">
-          <option value="">Semua Data</option>
-          <option value="ya" {% if simulasi == 'ya' %}selected{% endif %}>Simulasi (5)</option>
-          <option value="tidak" {% if simulasi == 'tidak' %}selected{% endif %}>Latih &amp; Uji (195)</option>
-        </select>
-      </div>
       <div class="col-md-1 d-flex gap-1">
         <button type="submit" class="btn btn-primary btn-sm flex-fill" title="Terapkan Filter">
           <i class="bi bi-funnel-fill"></i>
@@ -129,7 +112,6 @@ Data Penilaian Siswa
             <a href="{{ url_for('bk.penilaian_detail', id=p.id) }}" class="fw-bold text-decoration-none">
               {% if current_user.is_authenticated %}<span class="fw-bold">{{ p.siswa.kode_siswa }}</span><small class="text-muted d-block">{{ p.siswa.nama }}</small>{% endif %}
             </a>
-            {% if p.is_simulasi %}<span class="badge bg-info-subtle text-info border border-info-subtle" title="Data simulasi: tidak masuk data latih/uji"><i class="bi bi-flask me-1"></i>Simulasi</span>{% endif %}
           </td>
           <td><span class="badge bg-light text-dark border">{{ p.siswa.kelas }}</span></td>
           <td>
@@ -198,7 +180,7 @@ Data Penilaian Siswa
               {% if p.is_simulasi %}
               <form method="POST" action="{{ url_for('bk.penilaian_simulasi', id=p.id) }}" class="d-inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-outline-primary" title="Coba prediksi C4.5 (simulasi)">
+                <button type="submit" class="btn btn-outline-primary" title="Jalankan prediksi C4.5">
                   <i class="bi bi-play-circle"></i>
                 </button>
               </form>

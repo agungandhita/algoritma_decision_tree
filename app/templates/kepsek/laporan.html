@@ -5,7 +5,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
   <div>
     <h4 class="fw-bold text-dark mb-1">Cetak & Ekspor Laporan Monitoring</h4>
-    <p class="text-muted small mb-0">Cetak laporan resmi pemantauan sosial dan emosional siswa dalam format PDF dan Microsoft Excel untuk kebutuhan supervisi.</p>
+    <p class="text-muted small mb-0">Cetak laporan resmi pemantauan sosial dan emosional siswa dalam format PDF untuk kebutuhan supervisi.</p>
   </div>
   <div>
     <a href="{{ url_for('kepsek.dashboard') }}" class="btn btn-outline-secondary btn-sm">
@@ -74,9 +74,6 @@
             <button type="button" class="btn btn-danger py-2" onclick="downloadPDF()">
               <i class="bi bi-file-earmark-pdf-fill me-1"></i> Cetak / Unduh Laporan PDF (Resmi Berlogo)
             </button>
-            <button type="button" class="btn btn-success py-2" onclick="downloadExcel()">
-              <i class="bi bi-file-earmark-excel-fill me-1"></i> Ekspor ke File Microsoft Excel (.xlsx)
-            </button>
           </div>
         </form>
 
@@ -100,15 +97,6 @@ function downloadPDF() {
   window.open(url, '_blank');
 }
 
-function downloadExcel() {
-  const periode = document.getElementById('periode').value;
-  const kelas = document.getElementById('kelas').value;
-  const angkatan = document.getElementById('angkatan').value;
-  const label = document.getElementById('label').value;
-  const status_data = document.getElementById('status_data').value;
-  const url = `{{ url_for('kepsek.laporan_excel') }}?periode=${encodeURIComponent(periode)}&kelas=${encodeURIComponent(kelas)}&angkatan=${encodeURIComponent(angkatan)}&label=${encodeURIComponent(label)}&status_data=${encodeURIComponent(status_data)}`;
-  window.location.href = url;
-}
 </script>
 {% endblock %}
 

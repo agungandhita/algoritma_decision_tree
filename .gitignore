@@ -24,8 +24,8 @@ backups/
 *.json.bak
 
 # ── Model ML tersimpan (bisa besar, regenerate via seed/latih) ───────────────
-app/static/models/*.joblib
-app/static/models/*.pkl
+app/ml/models/*.joblib
+app/ml/models/*.pkl
 
 # ── Upload pengguna ───────────────────────────────────────────────────────────
 app/static/uploads/

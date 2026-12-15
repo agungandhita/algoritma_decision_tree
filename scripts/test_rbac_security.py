@@ -231,7 +231,7 @@ def run_tests():
         '/kepsek/dashboard',
         '/kepsek/penilaian',
         '/kepsek/laporan',
-        '/kepsek/laporan/excel',
+        '/kepsek/laporan/pdf',
     ]
     for ep in kepsek_allowed:
         res = client.get(ep)

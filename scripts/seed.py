@@ -318,8 +318,8 @@ def seed():
         clf = C45Classifier(min_samples_split=2, max_depth=10)
         clf.fit(data_latih, FITUR, versi_model=versi)
 
-        # Simpan model ke ekstensi .joblib
-        models_dir = os.path.join(os.path.dirname(__file__), '..', 'app', 'static', 'models')
+        # Simpan model ke folder aplikasi (app/ml/models/)
+        models_dir = os.path.join(os.path.dirname(__file__), '..', 'app', 'ml', 'models')
         os.makedirs(models_dir, exist_ok=True)
         joblib.dump(clf, os.path.join(models_dir, f'{versi}.joblib'))
 

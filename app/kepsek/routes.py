@@ -3,7 +3,6 @@ import os
 from collections import Counter
 from datetime import datetime
 
-import openpyxl
 from flask import (
     Blueprint,
     Response,
@@ -13,7 +12,6 @@ from flask import (
     redirect,
     render_template,
     request,
-    send_file,
     url_for,
 )
 from xhtml2pdf import pisa
@@ -136,7 +134,7 @@ def catatan_list():
     abort(403, description="Akses dibatasi: Sesuai regulasi privasi bimbingan konseling, Kepala Sekolah hanya mengakses statistik monitoring dan laporan agregat sekolah, tidak diperkenankan mengakses catatan konseling individual siswa.")
 
 
-# ── Laporan Monitoring Agregat (PDF & Excel) ─────────────────────────────────
+# ── Laporan Monitoring Agregat (PDF) ─────────────────────────────────
 @kepsek_bp.route('/laporan')
 @kepsek_required
 def laporan_index():
@@ -145,75 +143,6 @@ def laporan_index():
     daftar_kelas = [r[0] for r in db.session.query(Siswa.kelas).distinct().order_by(Siswa.kelas).all() if r[0]]
     daftar_angkatan = [r[0] for r in db.session.query(Siswa.angkatan).distinct().order_by(Siswa.angkatan.desc()).all() if r[0]]
     return render_template('kepsek/laporan.html', daftar_periode=daftar_periode, daftar_kelas=daftar_kelas, daftar_angkatan=daftar_angkatan)
-
-
-@kepsek_bp.route('/laporan/excel')
-@kepsek_required
-def laporan_excel():
-    periode = request.args.get('periode', '').strip()
-    kelas = request.args.get('kelas', '').strip()
-    angkatan = request.args.get('angkatan', type=int)
-    label = request.args.get('label', '').strip()
-    status_data = request.args.get('status_data', '').strip()
-
-    query = Penilaian.query.join(Siswa).outerjoin(HasilKlasifikasi)
-    if periode:
-        query = query.filter((Penilaian.periode == periode) | (Penilaian.periode_id == periode))
-    if kelas:
-        query = query.filter(Siswa.kelas == kelas)
-    if angkatan:
-        query = query.filter(Siswa.angkatan == angkatan)
-    if label:
-        query = query.filter((Penilaian.label == label) | (Penilaian.prediksi_c45 == label) | (HasilKlasifikasi.prediksi == label))
-    if status_data == 'berlabel':
-        query = query.filter(Penilaian.label.isnot(None), Penilaian.label != '')
-    elif status_data == 'prediksi':
-        query = query.filter((Penilaian.prediksi_c45.isnot(None)) | (HasilKlasifikasi.id.isnot(None)))
-
-    data = query.order_by(Siswa.kode_siswa).all()
-
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    if ws is None:
-        ws = wb.create_sheet()
-    ws.title = "Laporan Monitoring"
-
-    headers = [
-        'No', 'Kode Siswa', 'Kelas', 'Angkatan', 'Periode',
-        'IS1', 'IS2', 'IS3', 'Total IS', 'Kat. IS',
-        'RE1', 'RE2', 'RE3', 'Total RE', 'Kat. RE',
-        'EM1', 'EM2', 'EM3', 'Total EM', 'Kat. EM',
-        'KS1', 'KS2', 'KS3', 'Total KS', 'Kat. KS',
-        'Label BK', 'Prediksi C4.5', 'Kepercayaan'
-    ]
-    ws.append(headers)
-
-    for i, p in enumerate(data, start=1):
-        hk = p.hasil_klasifikasi.first()
-        prediksi = p.prediksi_c45 or (hk.prediksi if hk else '-')
-        conf_val = p.kepercayaan_c45 if p.kepercayaan_c45 is not None else (hk.kepercayaan if hk else None)
-        conf = f"{conf_val*100:.1f}%" if conf_val is not None else '-'
-
-        kode_siswa = p.siswa.kode_siswa if getattr(p, 'siswa', None) else p.siswa_id
-        kelas_siswa = p.siswa.kelas if getattr(p, 'siswa', None) else '-'
-        angkatan_siswa = p.siswa.angkatan if getattr(p, 'siswa', None) else '-'
-
-        row = [
-            i, kode_siswa, kelas_siswa, angkatan_siswa, p.periode,
-            p.IS1, p.IS2, p.IS3, p.total_IS, p.kat_IS,
-            p.RE1, p.RE2, p.RE3, p.total_RE, p.kat_RE,
-            p.EM1, p.EM2, p.EM3, p.total_EM, p.kat_EM,
-            p.KS1, p.KS2, p.KS3, p.total_KS, p.kat_KS,
-            p.label or '-', prediksi, conf
-        ]
-        ws.append(row)
-
-    output = io.BytesIO()
-    wb.save(output)
-    output.seek(0)
-
-    filename = f"Laporan_Monitoring_Sosial_Emosional_{periode or 'Semua'}.xlsx"
-    return send_file(output, download_name=filename, as_attachment=True, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
 @kepsek_bp.route('/laporan/pdf')

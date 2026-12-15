@@ -23,10 +23,8 @@
         </form>
       </li>
       
-      {% if model_aktif %}
+      {% if not model_aktif %}
         <li><hr class="dropdown-divider"></li>
-        <li><a class="dropdown-item" href="{{ url_for('bk.download_model', versi=model_aktif.versi_model) }}" title="Unduh Model (.joblib)">Unduh Model (.joblib)</a></li>
-      {% else %}
         <li><span class="dropdown-item text-muted">Belum ada model</span></li>
       {% endif %}
     </ul>
@@ -87,17 +85,6 @@
       </div>
     </div>
     
-    <!-- Unduh Model (.joblib) -->
-    {% set model_path = os.path.join(current_app.root_path, 'static', 'models', model_aktif.versi_model ~ '.joblib') %}
-    {% if os.path.exists(model_path) %}
-    <div class="mt-3">
-      <h6 class="text-muted small">Unduhan Model</h6>
-      <a href="{{ url_for('bk.download_model', versi=model_aktif.versi_model) }}" class="btn btn-sm btn-outline-secondary" title="Unduh File Model .joblib">
-        <i class="bi bi-download me-1"></i> Download (.joblib)
-      </a>
-      <span class="text-muted small">File: {{ model_aktif.versi_model }}.joblib</span>
-    </div>
-    {% endif %}
   </div>
 </div>
 {% endif %}
@@ -160,7 +147,7 @@
               <li>{{ dist_uji_dict.get('Baik', 0) }} Baik</li>
               <li>{{ dist_uji_dict.get('Perlu Pendampingan', 0) }} Perlu Pendampingan</li>
             </ul>
-            <p class="text-muted small">Sumber: Angkatan {{ model_aktif.angkatan_uji or 2025 }}: {{ model_aktif.n_uji }} data uji (5 data simulasi S001–S005 tidak ikut dilatih maupun diuji).</p>
+            <p class="text-muted small">Sumber: Angkatan {{ model_aktif.angkatan_uji or 2025 }}: {{ model_aktif.n_uji }} data uji.</p>
           </div>
         </div>
         
@@ -173,7 +160,7 @@
           <li>Pelatihan C4.5 dengan Gain Ratio</li>
           <li>Ekstraksi aturan JIKA-MAKA</li>
           <li>Evaluasi dengan Confusion Matrix</li>
-          <li>Simpan model ke .joblib + LogModel ke database</li>
+          <li>Simpan model ke folder aplikasi + LogModel ke database</li>
           <li>Aturan C4.5 disimpan ke tabel aturan_c45</li>
         </ol>
         

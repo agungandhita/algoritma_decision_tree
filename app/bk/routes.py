@@ -78,7 +78,7 @@ def prediksikan_penilaian(penilaian: Penilaian, user_id: str | None = None) -> N
 
     try:
         clf = None
-        model_path = os.path.join(current_app.root_path, 'static', 'models', f'{model_terbaru.versi_model}.joblib')
+        model_path = os.path.join(current_app.root_path, 'ml', 'models', f'{model_terbaru.versi_model}.joblib')
         if os.path.exists(model_path):
             try:
                 clf = joblib.load(model_path)
@@ -679,11 +679,11 @@ def penilaian_simulasi(id):
     )
     db.session.commit()
     flash(
-        f'Simulasi {p.siswa.kode_siswa}: prediksi C4.5 = {p.prediksi_c45} '
+        f'Prediksi C4.5 {p.siswa.kode_siswa}: {p.prediksi_c45} '
         f'(label aktual: {p.label or "-"}, model {p.versi_model}).',
         'success'
     )
-    return redirect(url_for('bk.penilaian_list', simulasi='ya'))
+    return redirect(url_for('bk.penilaian_list'))
 
 
 # ── Catatan Pengamatan Wali Kelas untuk Guru BK ─────────────────────────────
@@ -979,8 +979,8 @@ def model_latih():
     clf = C45Classifier(min_samples_split=2, max_depth=10)
     clf.fit(data_latih, FITUR, versi_model=versi)
     
-    # Simpan model ke file .joblib untuk persistensi dan inspeksi offline
-    models_dir = os.path.join(current_app.root_path, 'static', 'models')
+    # Simpan model ke folder aplikasi (app/ml/models/), tidak dapat diunduh dari web
+    models_dir = os.path.join(current_app.root_path, 'ml', 'models')
     os.makedirs(models_dir, exist_ok=True)
     model_path = os.path.join(models_dir, f'{versi}.joblib')
     joblib.dump(clf, model_path)
@@ -1066,33 +1066,11 @@ def model_latih():
         f'Data Latih: {len(data_latih)} (Slovin), Data Uji Angkatan 2025: {len(data_uji)}. '
         f'Akurasi: {metrik["akurasi"]*100:.1f}%, Presisi: {metrik["presisi"]*100:.1f}%, '
         f'Recall: {metrik["recall"]*100:.1f}%, F1-Score: {metrik["f1_score"]*100:.1f}%. '
-        f'{len(clf.aturan)} Aturan JIKA-MAKA terbentuk. File model: {versi}.joblib',
+        f'{len(clf.aturan)} Aturan JIKA-MAKA terbentuk.',
         'success'
     )
     return redirect(url_for('bk.model_index'))
 
-
-# Route Unduh Model .joblib (hanya untuk download file)
-@bk_bp.route('/model/<versi>/download')
-@guru_bk_required
-def download_model(versi):
-    # Validasi nama versi agar aman dari path traversal
-    import re
-    if not re.match(r'^v\d{8}_\d{6}$', versi):
-        flash('Nama versi model tidak valid.', 'danger')
-        return redirect(url_for('bk.model_index'))
-    
-    model_path = os.path.join(current_app.root_path, 'static', 'models', f'{versi}.joblib')
-    if not os.path.exists(model_path):
-        flash('File model tidak ditemukan.', 'danger')
-        return redirect(url_for('bk.model_index'))
-    
-    return send_file(
-        model_path,
-        download_name=f'{versi}.joblib',
-        as_attachment=True,
-        mimetype='application/octet-stream')
-    
 
 # ── Klasifikasi ──────────────────────────────────────────────────────────────
 @bk_bp.route('/klasifikasi')
@@ -1129,7 +1107,7 @@ def klasifikasi_jalankan():
 
     # Muat classifier dari file .joblib atau pohon_json tersimpan
     clf = None
-    model_path = os.path.join(current_app.root_path, 'static', 'models', f'{model_terbaru.versi_model}.joblib')
+    model_path = os.path.join(current_app.root_path, 'ml', 'models', f'{model_terbaru.versi_model}.joblib')
     if os.path.exists(model_path):
         try:
             clf = joblib.load(model_path)
@@ -1258,77 +1236,6 @@ def laporan_index():
         daftar_kelas=daftar_kelas,
         daftar_angkatan=daftar_angkatan
     )
-
-
-@bk_bp.route('/laporan/excel')
-@guru_bk_required
-def laporan_excel():
-    periode_input = request.args.get('periode_id', '').strip() or request.args.get('periode', '').strip()
-    kelas = request.args.get('kelas', '').strip()
-    angkatan = request.args.get('angkatan', type=int)
-    label = request.args.get('label', '').strip()
-    status_data = request.args.get('status_data', '').strip()
-
-    query = Penilaian.query.join(Siswa, Penilaian.siswa_id == Siswa.id).outerjoin(Periode, Penilaian.periode_id == Periode.id).outerjoin(HasilKlasifikasi)
-    if periode_input:
-        query = query.filter((Penilaian.periode_id == periode_input) | (Penilaian.periode == periode_input))
-    if kelas:
-        query = query.filter(Siswa.kelas == kelas)
-    if angkatan:
-        query = query.filter(Siswa.angkatan == angkatan)
-    if label:
-        query = query.filter((Penilaian.label == label) | (Penilaian.prediksi_c45 == label) | (HasilKlasifikasi.prediksi == label))
-    if status_data == 'berlabel':
-        query = query.filter(Penilaian.label.isnot(None), Penilaian.label != '')
-    elif status_data == 'prediksi':
-        query = query.filter((Penilaian.prediksi_c45.isnot(None)) | (HasilKlasifikasi.id.isnot(None)))
-
-    data = query.order_by(Siswa.kode_siswa).all()
-
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    if ws is None:
-        ws = wb.create_sheet(title="Laporan Monitoring")
-    else:
-        ws.title = "Laporan Monitoring"
-    assert ws is not None
-
-    headers = [
-        'No', 'Kode Siswa', 'Kelas', 'Angkatan', 'Periode', 'Rev',
-        'IS1', 'IS2', 'IS3', 'Total IS', 'Kat. IS',
-        'RE1', 'RE2', 'RE3', 'Total RE', 'Kat. RE',
-        'EM1', 'EM2', 'EM3', 'Total EM', 'Kat. EM',
-        'KS1', 'KS2', 'KS3', 'Total KS', 'Kat. KS',
-        'Label BK', 'Prediksi C4.5', 'Kepercayaan'
-    ]
-    ws.append(headers)
-
-    for i, p in enumerate(data, start=1):
-        hk = p.hasil_klasifikasi.first()
-        prediksi = p.prediksi_c45 or (hk.prediksi if hk else '-')
-        conf_val = p.kepercayaan_c45 if p.kepercayaan_c45 is not None else (hk.kepercayaan if hk else None)
-        conf = f"{conf_val*100:.1f}%" if conf_val is not None else '-'
-
-        kode_siswa = p.siswa.kode_siswa if getattr(p, 'siswa', None) else p.siswa_id
-        kelas_siswa = p.siswa.kelas if getattr(p, 'siswa', None) else '-'
-        angkatan_siswa = p.siswa.angkatan if getattr(p, 'siswa', None) else '-'
-
-        row = [
-            i, kode_siswa, kelas_siswa, angkatan_siswa, p.periode, p.versi_revisi,
-            p.IS1, p.IS2, p.IS3, p.total_IS, p.kat_IS,
-            p.RE1, p.RE2, p.RE3, p.total_RE, p.kat_RE,
-            p.EM1, p.EM2, p.EM3, p.total_EM, p.kat_EM,
-            p.KS1, p.KS2, p.KS3, p.total_KS, p.kat_KS,
-            p.label or '-', prediksi, conf
-        ]
-        ws.append(row)
-
-    output = io.BytesIO()
-    wb.save(output)
-    output.seek(0)
-
-    filename = f"Laporan_Monitoring_Sosial_Emosional_{periode_input or 'Semua'}.xlsx"
-    return send_file(output, download_name=filename, as_attachment=True, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
 @bk_bp.route('/laporan/pdf')

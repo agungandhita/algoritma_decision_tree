@@ -163,7 +163,7 @@ def test_ui_consistency():
         # -------------------------------------------------------------
         # 5. EKSPOR LAPORAN (PDF BERLOGO & EXCEL MULTI-FILTER)
         # -------------------------------------------------------------
-        print("\n--- 5. Uji Ekspor Laporan PDF & Excel ---")
+        print("\n--- 5. Uji Ekspor Laporan PDF ---")
         # PDF BK
         login_as('gurubk', 'BK123456!')
 
@@ -173,28 +173,13 @@ def test_ui_consistency():
         assert len(res_pdf_bk.data) > 1000
         print("  [PASS] Laporan PDF Guru BK berhasil di-generate dengan kop resmi dan filter.")
 
-        res_excel_bk = client.get('/bk/laporan/excel?label=Perlu+Pendampingan')
-        assert res_excel_bk.status_code == 200
-        wb = openpyxl.load_workbook(io.BytesIO(res_excel_bk.data))
-        assert "Laporan Monitoring" in wb.sheetnames
-        sheet = wb["Laporan Monitoring"]
-        assert sheet.max_row > 1
-        print(f"  [PASS] Laporan Excel Guru BK berhasil di-generate ({sheet.max_row - 1} baris data).")
-
-        # PDF & Excel Kepsek
+        # PDF Kepsek
         login_as('kepsek', 'KS123456!')
 
         res_pdf_ks = client.get('/kepsek/laporan/pdf')
         assert res_pdf_ks.status_code == 200
         assert res_pdf_ks.mimetype == 'application/pdf'
         print("  [PASS] Laporan PDF Eksekutif Kepala Sekolah berhasil di-generate.")
-
-        res_excel_ks = client.get('/kepsek/laporan/excel')
-        assert res_excel_ks.status_code == 200
-        wb_ks = openpyxl.load_workbook(io.BytesIO(res_excel_ks.data))
-        sheet_ks = wb_ks["Laporan Monitoring"]
-        assert sheet_ks.max_row == 201  # Header + 200 siswa
-        print(f"  [PASS] Laporan Excel Kepala Sekolah memuat lengkap 200 siswa ({sheet_ks.max_row - 1} siswa).")
 
     print("\n" + "=" * 75)
     print("  SEMUA PENGUJIAN KONSISTENSI ANTARMUKA & FITUR SIMONSEM LULUS 100%!")
