@@ -37,7 +37,7 @@
               <option value="">-- Pilih Kelas --</option>
               {% for k in daftar_kelas %}
                 <option value="{{ k.id }}" {% if form.get('kelas_id') == k.id %}selected{% endif %}>
-                  {{ k.nama_kelas }} (Angkatan {{ k.angkatan }}){% if not k.is_active %} - Nonaktif{% endif %}
+                  {{ k.nama_kelas }}{% if not k.is_active %} - Nonaktif{% endif %}
                 </option>
               {% endfor %}
             </select>

@@ -49,6 +49,14 @@ def create_app(config_name='default'):
     app.register_blueprint(walikelas_bp, url_prefix='/walikelas')
     app.register_blueprint(kepsek_bp,    url_prefix='/kepsek')
 
+    # Migrasi kolom otomatis (aman diulang) agar database lama tidak error
+    with app.app_context():
+        try:
+            from app.migrasi_otomatis import pastikan_kolom
+            pastikan_kolom(db)
+        except Exception as exc:  # database belum siap: jangan hentikan aplikasi
+            app.logger.warning('Migrasi otomatis dilewati: %s', exc)
+
     # Upload folder
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 

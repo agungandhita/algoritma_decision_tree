@@ -248,12 +248,18 @@ def _validasi_siswa(nama, kelas_obj, nomor_induk, exclude_id=None):
             q = q.filter(Siswa.id != exclude_id)
         if q.first():
             errors.append(f'NIS {nomor_induk} sudah terdaftar pada siswa lain.')
-    if nama and kelas_obj:
-        q = Siswa.query.filter(func.lower(Siswa.nama) == nama.lower(), Siswa.kelas == kelas_obj.nama_kelas)
+    if nama:
+        q = Siswa.query.filter(
+            func.lower(func.trim(Siswa.nama)) == nama.strip().lower(), Siswa.is_active.is_(True)
+        )
         if exclude_id:
             q = q.filter(Siswa.id != exclude_id)
-        if q.first():
-            errors.append(f'Siswa "{nama}" sudah terdaftar di kelas {kelas_obj.nama_kelas}.')
+        ada = q.first()
+        if ada:
+            errors.append(
+                f'Siswa "{nama}" sudah terdaftar ({ada.kode_siswa}, kelas {ada.kelas}). '
+                'Nama siswa tidak boleh ganda.'
+            )
     return errors
 
 
