@@ -85,6 +85,10 @@
             {% endif %}
           </td>
           <td style="max-width: 320px;">
+            {% if obs.punya_indikator %}
+              {% set kat = obs.kategori %}
+              <div class="small text-muted mb-1" style="font-size: 0.72rem;">Indikator wali kelas: IS {{ kat['Interaksi Sosial'] }} · RE {{ kat['Regulasi Emosi'] }} · EM {{ kat['Empati'] }} · KS {{ kat['Kerja Sama'] }}{% if obs.prediksi_c45 %} &rarr; <strong>{{ obs.prediksi_c45 }}</strong>{% endif %}</div>
+            {% endif %}
             <p class="mb-0 text-dark small">{{ obs.catatan }}</p>
           </td>
           <td class="text-end">

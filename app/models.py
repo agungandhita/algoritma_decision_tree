@@ -401,6 +401,25 @@ class Pengamatan(BaseModel):
     skor_perilaku        = db.Column(db.SmallInteger, nullable=True)  # 1-5 opsional
     status_tindak_lanjut = db.Column(db.String(50), default="Belum Ditindaklanjuti", nullable=False)
     versi_revisi         = db.Column(db.Integer, default=1, nullable=False)
+
+    # Penilaian 12 indikator berdasarkan keseharian siswa (skala 1-4, tanpa label).
+    # Label hanya diberikan Guru BK; wali kelas hanya mendapat prediksi otomatis sistem (C4.5).
+    IS1 = db.Column(db.SmallInteger, nullable=True)
+    IS2 = db.Column(db.SmallInteger, nullable=True)
+    IS3 = db.Column(db.SmallInteger, nullable=True)
+    RE1 = db.Column(db.SmallInteger, nullable=True)
+    RE2 = db.Column(db.SmallInteger, nullable=True)
+    RE3 = db.Column(db.SmallInteger, nullable=True)
+    EM1 = db.Column(db.SmallInteger, nullable=True)
+    EM2 = db.Column(db.SmallInteger, nullable=True)
+    EM3 = db.Column(db.SmallInteger, nullable=True)
+    KS1 = db.Column(db.SmallInteger, nullable=True)
+    KS2 = db.Column(db.SmallInteger, nullable=True)
+    KS3 = db.Column(db.SmallInteger, nullable=True)
+    prediksi_c45     = db.Column(db.String(30), nullable=True)   # dihasilkan sistem
+    kepercayaan_c45  = db.Column(db.Float, nullable=True)
+    versi_model      = db.Column(db.String(50), nullable=True)
+
     created_at           = db.Column(db.DateTime, default=utc_now)
     updated_at           = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
 
@@ -420,6 +439,20 @@ class Pengamatan(BaseModel):
         db.session.add(riwayat)
         self.versi_revisi += 1
         return riwayat
+
+    KOLOM_INDIKATOR = ('IS1', 'IS2', 'IS3', 'RE1', 'RE2', 'RE3', 'EM1', 'EM2', 'EM3', 'KS1', 'KS2', 'KS3')
+
+    @property
+    def punya_indikator(self) -> bool:
+        return all(getattr(self, k) is not None for k in self.KOLOM_INDIKATOR)
+
+    @property
+    def kategori(self) -> dict[str, Any] | None:
+        """Total & kategori 4 aspek dari 12 indikator (None bila indikator belum diisi)."""
+        if not self.punya_indikator:
+            return None
+        from app.ml.preprocess import konversi_kategori
+        return konversi_kategori({k: getattr(self, k) for k in self.KOLOM_INDIKATOR})
 
     def __repr__(self):
         return f'<Pengamatan {self.siswa_id} [{self.periode}]>'

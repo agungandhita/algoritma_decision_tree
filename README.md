@@ -46,6 +46,7 @@ SIMONSEM adalah aplikasi web berbasis Flask dan MySQL yang digunakan untuk meman
 
 | File | Fungsi |
 | :--- | :--- |
+| `scripts/migrasi_pengamatan_indikator.py` | Migrasi non-destruktif: menambah kolom 12 indikator & prediksi C4.5 ke tabel `pengamatan` (wajib dijalankan sekali pada database lama). |
 | `scripts/seed.py` | Inisialisasi skema tabel, akun demo, master kelas, periode akhir semester, impor dataset awal, dan pelatihan model C4.5 (`.joblib`). |
 | `scripts/backup_db.py` | Membuat snapshot cadangan database dalam format JSON ke folder `backups/`. |
 | `scripts/test_c45.py` | Verifikasi perhitungan matematis *Entropy*, *Gain Ratio*, dan aturan pohon C4.5 pada 5 data simulasi. |

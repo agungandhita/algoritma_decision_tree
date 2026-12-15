@@ -1,6 +1,7 @@
 from datetime import date
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user
+from sqlalchemy import func
 
 from app.auth.decorators import admin_required
 from app.models import (
@@ -91,11 +92,15 @@ def pengguna_tambah():
 
         if not username or not email or not nama_lengkap or not peran or not password:
             flash('Semua field wajib diisi.', 'danger')
-            return render_template('admin/form_pengguna.html', edit=False)
+            return render_template('admin/form_pengguna.html', edit=False, daftar_kelas=_daftar_kelas_master())
 
         if Pengguna.query.filter((Pengguna.username == username) | (Pengguna.email == email)).first():
             flash('Username atau Email sudah terdaftar.', 'warning')
-            return render_template('admin/form_pengguna.html', edit=False)
+            return render_template('admin/form_pengguna.html', edit=False, daftar_kelas=_daftar_kelas_master())
+
+        if peran == 'wali_kelas' and (not kelas_diampu or not Kelas.query.filter_by(nama_kelas=kelas_diampu).first()):
+            flash('Kelas yang diampu wajib dipilih dari daftar kelas yang tersedia.', 'danger')
+            return render_template('admin/form_pengguna.html', edit=False, daftar_kelas=_daftar_kelas_master())
 
         user = Pengguna(
             username=username,
@@ -111,7 +116,7 @@ def pengguna_tambah():
         flash(f'Pengguna {nama_lengkap} ({username}) berhasil ditambahkan.', 'success')
         return redirect(url_for('admin.pengguna_list'))
 
-    return render_template('admin/form_pengguna.html', edit=False)
+    return render_template('admin/form_pengguna.html', edit=False, daftar_kelas=_daftar_kelas_master())
 
 
 @admin_bp.route('/pengguna/<id>/edit', methods=['GET', 'POST'])
@@ -124,7 +129,13 @@ def pengguna_edit(id):
         duplikat = Pengguna.query.filter(Pengguna.email == email, Pengguna.id != user.id).first()
         if duplikat:
             flash(f'Email {email} sudah digunakan oleh pengguna lain.', 'warning')
-            return render_template('admin/form_pengguna.html', edit=True, user=user)
+            return render_template('admin/form_pengguna.html', edit=True, user=user, daftar_kelas=_daftar_kelas_master(user.kelas_diampu))
+
+        if request.form.get('peran', '').strip() == 'wali_kelas':
+            kelas_dipilih = request.form.get('kelas_diampu', '').strip()
+            if not kelas_dipilih or not Kelas.query.filter_by(nama_kelas=kelas_dipilih).first():
+                flash('Kelas yang diampu wajib dipilih dari daftar kelas yang tersedia.', 'danger')
+                return render_template('admin/form_pengguna.html', edit=True, user=user, daftar_kelas=_daftar_kelas_master(user.kelas_diampu))
 
         user.nama_lengkap = request.form.get('nama_lengkap', '').strip()
         user.email = email
@@ -142,7 +153,7 @@ def pengguna_edit(id):
         flash(f'Data pengguna {user.username} berhasil diperbarui.', 'success')
         return redirect(url_for('admin.pengguna_list'))
 
-    return render_template('admin/form_pengguna.html', edit=True, user=user)
+    return render_template('admin/form_pengguna.html', edit=True, user=user, daftar_kelas=_daftar_kelas_master(user.kelas_diampu))
 
 
 @admin_bp.route('/pengguna/<id>/status', methods=['POST'])
@@ -213,6 +224,39 @@ def pengguna_hapus(id):
     return redirect(url_for('admin.pengguna_list'))
 
 
+# ── Helper Kelas & Siswa ─────────────────────────────────────────────────────
+def _daftar_kelas_master(sertakan: str | None = None):
+    """Kelas master aktif untuk dropdown (opsional: sertakan kelas nonaktif yang sedang dipakai)."""
+    kelas = Kelas.query.filter_by(is_active=True).order_by(Kelas.angkatan.desc(), Kelas.nama_kelas.asc()).all()
+    if sertakan and sertakan not in [k.nama_kelas for k in kelas]:
+        ekstra = Kelas.query.filter_by(nama_kelas=sertakan).first()
+        if ekstra:
+            kelas.append(ekstra)
+    return kelas
+
+
+def _validasi_siswa(nama, kelas_obj, nomor_induk, exclude_id=None):
+    """Cegah kelas tak dikenal, NIS ganda, dan siswa terdaftar ganda di kelas yang sama."""
+    errors = []
+    if not nama:
+        errors.append('Nama siswa wajib diisi.')
+    if not kelas_obj:
+        errors.append('Kelas wajib dipilih dari daftar kelas yang tersedia.')
+    if nomor_induk:
+        q = Siswa.query.filter(Siswa.nomor_induk == nomor_induk)
+        if exclude_id:
+            q = q.filter(Siswa.id != exclude_id)
+        if q.first():
+            errors.append(f'NIS {nomor_induk} sudah terdaftar pada siswa lain.')
+    if nama and kelas_obj:
+        q = Siswa.query.filter(func.lower(Siswa.nama) == nama.lower(), Siswa.kelas == kelas_obj.nama_kelas)
+        if exclude_id:
+            q = q.filter(Siswa.id != exclude_id)
+        if q.first():
+            errors.append(f'Siswa "{nama}" sudah terdaftar di kelas {kelas_obj.nama_kelas}.')
+    return errors
+
+
 # ── Kelola Siswa ─────────────────────────────────────────────────────────────
 @admin_bp.route('/siswa')
 @admin_required
@@ -250,10 +294,19 @@ def siswa_list():
 def siswa_tambah():
     if request.method == 'POST':
         nomor_induk = request.form.get('nomor_induk', '').strip() or None
-        nama = request.form.get('nama', '').strip()
-        kelas = request.form.get('kelas', '').strip()
-        angkatan = request.form.get('angkatan', type=int) or 2024
+        nama = ' '.join(request.form.get('nama', '').split())
+        kelas_id = request.form.get('kelas_id', '').strip()
         jenis_kelamin = request.form.get('jenis_kelamin', 'L')
+
+        kelas_obj = Kelas.query.filter_by(id=kelas_id, is_active=True).first() if kelas_id else None
+        errors = _validasi_siswa(nama, kelas_obj, nomor_induk)
+        if errors:
+            for err in errors:
+                flash(err, 'danger')
+            return render_template(
+                'admin/form_siswa.html', edit=False, daftar_kelas=_daftar_kelas_master(),
+                form={'nomor_induk': nomor_induk or '', 'nama': nama, 'kelas_id': kelas_id, 'jenis_kelamin': jenis_kelamin}
+            )
 
         # Generate Kode Siswa otomatis (S001, S002, ...)
         last_siswa = Siswa.query.order_by(Siswa.kode_siswa.desc()).first()
@@ -267,17 +320,18 @@ def siswa_tambah():
             kode_siswa=kode_siswa,
             nomor_induk=nomor_induk,
             nama=nama,
-            kelas=kelas,
-            angkatan=angkatan,
+            kelas_id=kelas_obj.id,
+            kelas=kelas_obj.nama_kelas,
+            angkatan=kelas_obj.angkatan,
             jenis_kelamin=jenis_kelamin
         )
         db.session.add(siswa)
         db.session.commit()
 
-        flash(f'Siswa {nama} ({kode_siswa}) berhasil ditambahkan.', 'success')
+        flash(f'Siswa {nama} ({kode_siswa}) berhasil ditambahkan ke kelas {kelas_obj.nama_kelas}.', 'success')
         return redirect(url_for('admin.siswa_list'))
 
-    return render_template('admin/form_siswa.html', edit=False)
+    return render_template('admin/form_siswa.html', edit=False, daftar_kelas=_daftar_kelas_master(), form={})
 
 
 @admin_bp.route('/siswa/<id>/edit', methods=['GET', 'POST'])
@@ -286,17 +340,41 @@ def siswa_edit(id):
     siswa = Siswa.query.get_or_404(id)
 
     if request.method == 'POST':
-        siswa.nomor_induk = request.form.get('nomor_induk', '').strip() or siswa.nomor_induk
-        siswa.nama = request.form.get('nama', '').strip()
-        siswa.kelas = request.form.get('kelas', '').strip()
-        siswa.angkatan = request.form.get('angkatan', type=int) or siswa.angkatan
-        siswa.jenis_kelamin = request.form.get('jenis_kelamin', siswa.jenis_kelamin)
+        nomor_induk = request.form.get('nomor_induk', '').strip() or siswa.nomor_induk
+        nama = ' '.join(request.form.get('nama', '').split())
+        kelas_id = request.form.get('kelas_id', '').strip()
+        jenis_kelamin = request.form.get('jenis_kelamin', siswa.jenis_kelamin)
+
+        kelas_obj = Kelas.query.get(kelas_id) if kelas_id else None
+        # Kelas nonaktif hanya boleh dipertahankan bila memang kelas siswa saat ini
+        if kelas_obj and not kelas_obj.is_active and kelas_obj.nama_kelas != siswa.kelas:
+            kelas_obj = None
+        errors = _validasi_siswa(nama, kelas_obj, nomor_induk, exclude_id=siswa.id)
+        if errors:
+            for err in errors:
+                flash(err, 'danger')
+            return render_template(
+                'admin/form_siswa.html', edit=True, siswa=siswa, daftar_kelas=_daftar_kelas_master(siswa.kelas),
+                form={'nomor_induk': nomor_induk or '', 'nama': nama, 'kelas_id': kelas_id, 'jenis_kelamin': jenis_kelamin}
+            )
+
+        siswa.nomor_induk = nomor_induk
+        siswa.nama = nama
+        siswa.kelas_id = kelas_obj.id
+        siswa.kelas = kelas_obj.nama_kelas
+        siswa.angkatan = kelas_obj.angkatan
+        siswa.jenis_kelamin = jenis_kelamin
 
         db.session.commit()
         flash(f'Data siswa {siswa.kode_siswa} berhasil diperbarui.', 'success')
         return redirect(url_for('admin.siswa_list'))
 
-    return render_template('admin/form_siswa.html', edit=True, siswa=siswa)
+    kelas_saat_ini = Kelas.query.filter_by(nama_kelas=siswa.kelas).first()
+    return render_template(
+        'admin/form_siswa.html', edit=True, siswa=siswa, daftar_kelas=_daftar_kelas_master(siswa.kelas),
+        form={'nomor_induk': siswa.nomor_induk or '', 'nama': siswa.nama,
+              'kelas_id': kelas_saat_ini.id if kelas_saat_ini else '', 'jenis_kelamin': siswa.jenis_kelamin}
+    )
 
 
 @admin_bp.route('/siswa/<id>/hapus', methods=['POST'])
@@ -342,8 +420,9 @@ def kelas_tambah():
         flash('Nama kelas wajib diisi.', 'danger')
         return redirect(url_for('admin.kelas_list'))
 
-    if Kelas.query.filter_by(nama_kelas=nama_kelas).first():
-        flash(f'Kelas {nama_kelas} sudah ada.', 'warning')
+    nama_kelas = ' '.join(nama_kelas.split())
+    if Kelas.query.filter(func.lower(Kelas.nama_kelas) == nama_kelas.lower()).first():
+        flash(f'Kelas {nama_kelas} sudah ada dan tidak boleh dibuat dua kali.', 'warning')
         return redirect(url_for('admin.kelas_list'))
 
     kelas_baru = Kelas(

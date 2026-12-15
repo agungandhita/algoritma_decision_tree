@@ -42,8 +42,12 @@
 
           <div class="mb-3" id="group_kelas_diampu" style="display: none;">
             <label for="kelas_diampu" class="form-label fw-semibold small">Kelas yang Diampu (Wali Kelas)</label>
-            <input type="text" class="form-control" id="kelas_diampu" name="kelas_diampu"
-                   placeholder="Contoh: X RPL, X TKJ" value="{{ user.kelas_diampu if edit and user.kelas_diampu else '' }}">
+            <select class="form-select" id="kelas_diampu" name="kelas_diampu">
+              <option value="">-- Pilih Kelas --</option>
+              {% for k in daftar_kelas %}
+                <option value="{{ k.nama_kelas }}" {% if edit and user.kelas_diampu == k.nama_kelas %}selected{% endif %}>{{ k.nama_kelas }}</option>
+              {% endfor %}
+            </select>
           </div>
 
           <div class="mb-4">

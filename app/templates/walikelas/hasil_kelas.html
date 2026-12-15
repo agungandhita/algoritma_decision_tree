@@ -57,7 +57,8 @@
   </div>
 
   <div class="col-sm-6 col-lg-3">
-    <div class="card card-metric p-3 h-100">
+    <a href="{{ url_for('walikelas.hasil_kelas', label='Baik', periode=periode_terpilih or None) }}" class="text-decoration-none d-block h-100">
+    <div class="card card-metric p-3 h-100 {{ 'border-success border-2' if label_filter == 'Baik' }}">
       <div class="d-flex justify-content-between align-items-center">
         <div>
           <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.7rem;">Kategori Baik</span>
@@ -69,10 +70,12 @@
         </div>
       </div>
     </div>
+    </a>
   </div>
 
   <div class="col-sm-6 col-lg-3">
-    <div class="card card-metric p-3 h-100">
+    <a href="{{ url_for('walikelas.hasil_kelas', label='Perlu Pendampingan', periode=periode_terpilih or None) }}" class="text-decoration-none d-block h-100">
+    <div class="card card-metric p-3 h-100 {{ 'border-danger border-2' if label_filter == 'Perlu Pendampingan' }}">
       <div class="d-flex justify-content-between align-items-center">
         <div>
           <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.7rem;">Perlu Pendampingan</span>
@@ -84,8 +87,16 @@
         </div>
       </div>
     </div>
+    </a>
   </div>
 </div>
+
+{% if label_filter %}
+<div class="alert alert-secondary py-2 small d-flex justify-content-between align-items-center">
+  <span><i class="bi bi-funnel-fill me-1"></i> Menampilkan hanya siswa <strong>{{ label_filter }}</strong> ({{ daftar_penilaian|length }} data).</span>
+  <a href="{{ url_for('walikelas.hasil_kelas', periode=periode_terpilih or None) }}" class="btn btn-sm btn-outline-secondary">Tampilkan Semua</a>
+</div>
+{% endif %}
 
 <!-- 2. Filter Periode -->
 <div class="card shadow-sm border-0 mb-4 bg-light">
@@ -94,6 +105,7 @@
       <div class="col-md-5">
         <div class="input-group input-group-sm">
           <span class="input-group-text bg-white text-muted"><i class="bi bi-calendar-event me-1"></i> Filter Periode:</span>
+          {% if label_filter %}<input type="hidden" name="label" value="{{ label_filter }}">{% endif %}
           <select class="form-select" name="periode" onchange="this.form.submit()">
             <option value="">Semua Periode</option>
             {% for pr in daftar_master_periode %}
@@ -105,7 +117,7 @@
         </div>
       </div>
       <div class="col-md-7 text-md-end text-muted small">
-        <i class="bi bi-info-circle me-1 text-primary"></i> Identitas nama siswa dianonimkan sesuai kode untuk privasi bimbingan.
+        <i class="bi bi-info-circle me-1 text-primary"></i> Klik kartu Baik atau Perlu Pendampingan untuk melihat daftar siswanya.
       </div>
     </form>
   </div>

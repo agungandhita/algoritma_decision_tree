@@ -22,25 +22,26 @@
           <div class="mb-3">
             <label for="nomor_induk" class="form-label fw-semibold small">Nomor Induk Siswa (NIS)</label>
             <input type="text" class="form-control" id="nomor_induk" name="nomor_induk"
-                   value="{{ siswa.nomor_induk if edit and siswa.nomor_induk else '' }}" placeholder="Contoh: 20230001">
+                   value="{{ form.get('nomor_induk', '') }}" placeholder="Contoh: 20230001">
           </div>
 
           <div class="mb-3">
             <label for="nama" class="form-label fw-semibold small">Nama Lengkap Siswa</label>
             <input type="text" class="form-control" id="nama" name="nama"
-                   value="{{ siswa.nama if edit else '' }}" required placeholder="Masukkan nama lengkap siswa">
+                   value="{{ form.get('nama', '') }}" required placeholder="Masukkan nama lengkap siswa">
           </div>
 
           <div class="mb-3">
-            <label for="kelas" class="form-label fw-semibold small">Kelas</label>
-            <input type="text" class="form-control" id="kelas" name="kelas"
-                   value="{{ siswa.kelas if edit else '' }}" required placeholder="Contoh: X RPL, XI TKJ, XII MM">
-          </div>
-
-          <div class="mb-3">
-            <label for="angkatan" class="form-label fw-semibold small">Tahun Angkatan</label>
-            <input type="number" class="form-control" id="angkatan" name="angkatan"
-                   value="{{ siswa.angkatan if edit else 2024 }}" required>
+            <label for="kelas_id" class="form-label fw-semibold small">Kelas</label>
+            <select class="form-select" id="kelas_id" name="kelas_id" required>
+              <option value="">-- Pilih Kelas --</option>
+              {% for k in daftar_kelas %}
+                <option value="{{ k.id }}" {% if form.get('kelas_id') == k.id %}selected{% endif %}>
+                  {{ k.nama_kelas }} (Angkatan {{ k.angkatan }}){% if not k.is_active %} - Nonaktif{% endif %}
+                </option>
+              {% endfor %}
+            </select>
+            <div class="form-text small">Kelas diambil dari master kelas sekolah. Tahun angkatan mengikuti kelas yang dipilih.</div>
           </div>
 
           <div class="mb-4">
@@ -48,12 +49,12 @@
             <div>
               <div class="form-check form-check-inline">
                 <input class="form-check-input" type="radio" name="jenis_kelamin" id="jkL" value="L"
-                       {% if not edit or siswa.jenis_kelamin == 'L' %}checked{% endif %}>
+                       {% if form.get('jenis_kelamin', 'L') != 'P' %}checked{% endif %}>
                 <label class="form-check-label" for="jkL">Laki-laki</label>
               </div>
               <div class="form-check form-check-inline">
                 <input class="form-check-input" type="radio" name="jenis_kelamin" id="jkP" value="P"
-                       {% if edit and siswa.jenis_kelamin == 'P' %}checked{% endif %}>
+                       {% if form.get('jenis_kelamin') == 'P' %}checked{% endif %}>
                 <label class="form-check-label" for="jkP">Perempuan</label>
               </div>
             </div>

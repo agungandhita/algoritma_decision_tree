@@ -1,61 +1,97 @@
 {% extends 'base.html' %}
-{% block title %}Tambah Catatan Pengamatan{% endblock %}
+{% block title %}Penilaian Pengamatan Siswa{% endblock %}
 
 {% block content %}
+{% set aspek = [
+  ('1. Interaksi Sosial (IS)', 'primary', [('IS1', 'Inisiatif menyapa atau berinteraksi dengan teman sebaya'), ('IS2', 'Kemampuan merespons percakapan dan bersosialisasi secara aktif'), ('IS3', 'Keterlibatan dalam kegiatan sosial di lingkungan sekolah')]),
+  ('2. Regulasi Emosi (RE)', 'warning', [('RE1', 'Kemampuan mengendalikan rasa marah atau frustrasi saat menghadapi masalah'), ('RE2', 'Ketenangan saat menghadapi tekanan tugas atau ulangan'), ('RE3', 'Kemampuan bangkit dari kekecewaan atau kegagalan')]),
+  ('3. Empati (EM)', 'success', [('EM1', 'Kepekaan terhadap perasaan atau kesulitan teman'), ('EM2', 'Kesediaan mendengarkan keluh kesah teman tanpa menghakimi'), ('EM3', 'Inisiatif memberikan bantuan sukarela kepada teman yang membutuhkan')]),
+  ('4. Kerja Sama (KS)', 'info', [('KS1', 'Keterlibatan aktif dalam tugas kelompok di kelas'), ('KS2', 'Menghargai pendapat teman dalam diskusi kelompok'), ('KS3', 'Tanggung jawab menyelesaikan bagian tugas bersama')])
+] %}
 <div class="row justify-content-center">
-  <div class="col-md-8 col-lg-6">
-    <div class="card">
-      <div class="card-header bg-white">
-        <h5 class="fw-bold mb-0">Tambah Catatan Pengamatan Siswa</h5>
-        <small class="text-muted">Data ini berfungsi sebagai pembanding bagi guru Bimbingan Konseling.</small>
+  <div class="col-lg-10">
+    <div class="card mb-4 shadow-sm border-0">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <div>
+          <h5 class="fw-bold mb-1 text-dark">Penilaian Pengamatan Siswa</h5>
+          <small class="text-muted">Nilai 12 indikator berdasarkan keseharian siswa (1: Tidak Pernah, 2: Jarang, 3: Sering, 4: Selalu). Label Baik / Perlu Pendampingan tidak diisi wali kelas; hasil rekomendasi dihasilkan otomatis oleh sistem.</small>
+        </div>
+        <a href="{{ url_for('walikelas.pengamatan_list') }}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i> Kembali
+        </a>
       </div>
+
       <div class="card-body p-4">
         <form method="POST">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-          <div class="mb-3">
-            <label for="siswa_id" class="form-label fw-semibold small">Pilih Siswa (Binaan Kelas)</label>
-            <select class="form-select" id="siswa_id" name="siswa_id" required>
-              <option value="">-- Pilih Siswa --</option>
-              {% for s in daftar_siswa %}
-                <option value="{{ s.id }}">{{ s.kode_siswa }} ({{ s.kelas }})</option>
+          <div class="row g-3 mb-4 p-3 bg-light rounded border">
+            <div class="col-md-6">
+              <label for="siswa_id" class="form-label fw-semibold small">Pilih Siswa (Binaan Kelas) <span class="text-danger">*</span></label>
+              <select class="form-select" id="siswa_id" name="siswa_id" required>
+                <option value="">-- Pilih Siswa --</option>
+                {% for s in daftar_siswa %}
+                  <option value="{{ s.id }}" {% if form.get('siswa_id') == s.id %}selected{% endif %}>{{ s.nama }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="periode_id" class="form-label fw-semibold small">Periode Pengamatan <span class="text-danger">*</span></label>
+              <select class="form-select" id="periode_id" name="periode_id" required>
+                {% for pr in daftar_master_periode %}
+                  <option value="{{ pr.id }}" {% if (form.get('periode_id') and form.get('periode_id') == pr.id) or (not form.get('periode_id') and pr.is_active) %}selected{% endif %}>
+                    {{ pr.nama_periode }} {% if pr.is_active %}(Aktif){% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          {% for judul, warna, indikator in aspek %}
+          <div class="card mb-3 border-{{ warna }}-subtle shadow-sm">
+            <div class="card-header bg-{{ warna }} {{ 'text-dark' if warna == 'warning' else 'text-white' }} py-2">
+              <span class="fw-bold">{{ judul }}</span>
+            </div>
+            <div class="card-body">
+              {% for k, desc in indikator %}
+              <div class="row align-items-center mb-2 pb-2 border-bottom">
+                <div class="col-md-6"><strong>{{ k }}:</strong> <span class="small text-muted">{{ desc }}</span></div>
+                <div class="col-md-6 d-flex justify-content-around">
+                  {% for val in [1, 2, 3, 4] %}
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="{{ k }}" id="{{ k }}_{{ val }}" value="{{ val }}"
+                           {% if form.get(k) == val|string %}checked{% endif %} required>
+                    <label class="form-check-label small" for="{{ k }}_{{ val }}">{{ val }}</label>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
               {% endfor %}
-            </select>
+            </div>
           </div>
+          {% endfor %}
 
-          <div class="mb-3">
-            <label for="periode_id" class="form-label fw-semibold small">Periode Pengamatan</label>
-            <select class="form-select" id="periode_id" name="periode_id" required>
-              {% for pr in daftar_master_periode %}
-                <option value="{{ pr.id }}" {% if pr.is_active %}selected{% endif %}>
-                  {{ pr.nama_periode }} {% if pr.is_active %}(Aktif){% endif %}
-                </option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <div class="mb-3">
-            <label for="skor_perilaku" class="form-label fw-semibold small">Skor Perilaku Umum (Opsional: 1 - 5)</label>
-            <select class="form-select" id="skor_perilaku" name="skor_perilaku">
-              <option value="">-- Pilih Skor (Opsional) --</option>
-              <option value="1">1 - Sangat Perlu Perhatian</option>
-              <option value="2">2 - Kurang Kondusif</option>
-              <option value="3">3 - Cukup Baik</option>
-              <option value="4">4 - Baik</option>
-              <option value="5">5 - Sangat Baik & Teladan</option>
-            </select>
-          </div>
-
-          <div class="mb-4">
-            <label for="catatan" class="form-label fw-semibold small">Catatan Pengamatan Perilaku Siswa</label>
-            <textarea class="form-control" id="catatan" name="catatan" rows="4" required
-                      placeholder="Tuliskan catatan kejadian, interaksi teman, kedisiplinan, atau emosi siswa di kelas..."></textarea>
+          <div class="row g-3 mb-4">
+            <div class="col-md-4">
+              <label for="skor_perilaku" class="form-label fw-semibold small">Skor Perilaku Umum (Opsional: 1 - 5)</label>
+              <select class="form-select" id="skor_perilaku" name="skor_perilaku">
+                <option value="">-- Pilih Skor (Opsional) --</option>
+                {% for v, t in [(1, 'Sangat Perlu Perhatian'), (2, 'Kurang Kondusif'), (3, 'Cukup Baik'), (4, 'Baik'), (5, 'Sangat Baik & Teladan')] %}
+                  <option value="{{ v }}" {% if form.get('skor_perilaku') == v|string %}selected{% endif %}>{{ v }} - {{ t }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-8">
+              <label for="catatan" class="form-label fw-semibold small">Catatan Pengamatan (Opsional)</label>
+              <textarea class="form-control" id="catatan" name="catatan" rows="3"
+                        placeholder="Tuliskan catatan kejadian, interaksi teman, kedisiplinan, atau emosi siswa di kelas...">{{ form.get('catatan', '') }}</textarea>
+            </div>
           </div>
 
           <div class="d-flex justify-content-between">
             <a href="{{ url_for('walikelas.pengamatan_list') }}" class="btn btn-outline-secondary">Batal</a>
             <button type="submit" class="btn btn-primary px-4">
-              <i class="bi bi-save me-1"></i> Simpan Catatan
+              <i class="bi bi-save me-1"></i> Simpan Penilaian
             </button>
           </div>
         </form>
@@ -64,4 +100,3 @@
   </div>
 </div>
 {% endblock %}
-

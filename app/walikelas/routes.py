@@ -5,9 +5,20 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user
 
 from app.auth.decorators import walikelas_required
+from app.ml.prediksi import prediksi_dari_skor
+from app.ml.preprocess import validasi_skor
 from app.models import Pengamatan, Penilaian, Periode, Siswa, catat_audit, db
 
 walikelas_bp = Blueprint('walikelas', __name__)
+
+LABEL_BAIK = 'Baik'
+LABEL_PP = 'Perlu Pendampingan'
+KOLOM_INDIKATOR = Pengamatan.KOLOM_INDIKATOR
+
+
+def _prediksi_penilaian(p: Penilaian) -> str | None:
+    """Kategori akhir satu penilaian: hasil C4.5 bila ada, selain itu label BK."""
+    return p.prediksi_c45 or p.label
 
 
 @walikelas_bp.route('/')
@@ -24,10 +35,10 @@ def dashboard():
     # Penilaian dan Hasil Klasifikasi kelas ini
     penilaian_kelas = Penilaian.query.filter(Penilaian.siswa_id.in_(siswa_ids)).all() if siswa_ids else []
 
-    # Hitung jumlah Baik dan Perlu Pendampingan
-    dist_label = Counter(p.label for p in penilaian_kelas if p.label)
-    n_baik = dist_label.get('Baik', 0)
-    n_pp = dist_label.get('Perlu Pendampingan', 0)
+    # Hitung jumlah Baik dan Perlu Pendampingan (sama dengan halaman Hasil Kelas)
+    dist_label = Counter(_prediksi_penilaian(p) for p in penilaian_kelas if _prediksi_penilaian(p))
+    n_baik = dist_label.get(LABEL_BAIK, 0)
+    n_pp = dist_label.get(LABEL_PP, 0)
 
     pengamatan_terbaru = Pengamatan.query.filter_by(pengamat_id=current_user.id).order_by(Pengamatan.created_at.desc()).limit(5).all()
 
@@ -107,7 +118,7 @@ def pengamatan_list():
     if periode_input:
         query = query.filter((Pengamatan.periode_id == periode_input) | (Pengamatan.periode == periode_input))
     if search:
-        query = query.filter((Siswa.kode_siswa.ilike(f'%{search}%')) | (Pengamatan.catatan.ilike(f'%{search}%')))
+        query = query.filter((Siswa.kode_siswa.ilike(f'%{search}%')) | (Siswa.nama.ilike(f'%{search}%')) | (Pengamatan.catatan.ilike(f'%{search}%')))
     daftar_pengamatan = query.order_by(Pengamatan.created_at.desc()).all()
     daftar_master_periode = Periode.query.order_by(Periode.tahun.desc(), Periode.bulan.desc()).all()
     return render_template(
@@ -123,29 +134,39 @@ def pengamatan_list():
 @walikelas_required
 def pengamatan_tambah():
     kelas_diampu = current_user.kelas_diampu or ''
-    daftar_siswa = Siswa.query.filter_by(kelas=kelas_diampu, is_active=True).order_by(Siswa.kode_siswa).all()
+    daftar_siswa = Siswa.query.filter_by(kelas=kelas_diampu, is_active=True).order_by(Siswa.nama).all()
     daftar_master_periode = Periode.query.order_by(Periode.is_active.desc(), Periode.tahun.desc(), Periode.bulan.desc()).all()
     periode_aktif = Periode.query.filter_by(is_active=True).first() or (daftar_master_periode[0] if daftar_master_periode else None)
+
+    def _render(form=None):
+        return render_template(
+            'walikelas/form_pengamatan.html',
+            daftar_siswa=daftar_siswa,
+            daftar_master_periode=daftar_master_periode,
+            periode_aktif=periode_aktif,
+            form=form or {}
+        )
 
     if request.method == 'POST':
         siswa_id = request.form.get('siswa_id', '').strip()
         periode_input = request.form.get('periode_id', '').strip() or request.form.get('periode', '').strip()
         catatan = request.form.get('catatan', '').strip()
         skor_perilaku = request.form.get('skor_perilaku', type=int)
+        form = request.form.to_dict()
 
-        if not siswa_id or not catatan:
-            flash('Siswa dan catatan pengamatan wajib diisi.', 'danger')
-            return render_template(
-                'walikelas/form_pengamatan.html',
-                daftar_siswa=daftar_siswa,
-                daftar_master_periode=daftar_master_periode,
-                periode_aktif=periode_aktif
-            )
-
-        # Proteksi BOLA: Verifikasi siswa harus berada di kelas yang diampu wali kelas saat ini
-        siswa = Siswa.query.get(siswa_id)
-        if not siswa or siswa.kelas != kelas_diampu:
+        # Proteksi BOLA: siswa harus berada di kelas yang diampu wali kelas saat ini
+        siswa = Siswa.query.get(siswa_id) if siswa_id else None
+        if siswa_id and (not siswa or siswa.kelas != kelas_diampu):
             abort(403)
+
+        skor = {k: request.form.get(k) for k in KOLOM_INDIKATOR}
+        errors = validasi_skor(skor)
+        if not siswa:
+            errors.insert(0, 'Siswa wajib dipilih.')
+        if errors:
+            for err in errors:
+                flash(err, 'danger')
+            return _render(form)
 
         periode_obj = None
         if periode_input:
@@ -158,9 +179,18 @@ def pengamatan_tambah():
             pengamat_id=current_user.id,
             periode_id=periode_obj.id if periode_obj else None,
             periode=periode_obj.kode_periode if periode_obj else datetime.now().strftime('%Y-%m'),
-            catatan=catatan,
-            skor_perilaku=skor_perilaku
+            catatan=catatan or 'Penilaian indikator keseharian siswa.',
+            skor_perilaku=skor_perilaku,
+            **{k: int(v) for k, v in skor.items()}
         )
+
+        # Wali kelas TIDAK memberi label; prediksi dihasilkan otomatis oleh sistem (C4.5)
+        hasil = prediksi_dari_skor({k: int(v) for k, v in skor.items()})
+        if hasil:
+            pengamatan.prediksi_c45 = hasil['prediksi']
+            pengamatan.kepercayaan_c45 = hasil['kepercayaan']
+            pengamatan.versi_model = hasil['versi_model']
+
         db.session.add(pengamatan)
         db.session.flush()
 
@@ -173,9 +203,11 @@ def pengamatan_tambah():
                 'kode_siswa': siswa.kode_siswa,
                 'periode': pengamatan.periode,
                 'skor_perilaku': pengamatan.skor_perilaku,
+                'indikator': {k: int(v) for k, v in skor.items()},
+                'prediksi_c45': pengamatan.prediksi_c45,
                 'catatan': pengamatan.catatan
             },
-            keterangan=f"Wali kelas {current_user.nama_lengkap} menambahkan pengamatan siswa {siswa.kode_siswa} periode {pengamatan.periode}",
+            keterangan=f"Wali kelas {current_user.nama_lengkap} menambahkan penilaian pengamatan siswa {siswa.kode_siswa} periode {pengamatan.periode}",
             user=current_user,
             ip_address=request.remote_addr,
             user_agent=request.user_agent.string
@@ -183,15 +215,10 @@ def pengamatan_tambah():
 
         db.session.commit()
 
-        flash('Catatan pengamatan berhasil disimpan dan ditautkan ke periode pemantauan.', 'success')
+        flash('Penilaian pengamatan berhasil disimpan. Hasil rekomendasi dihasilkan otomatis oleh sistem.', 'success')
         return redirect(url_for('walikelas.pengamatan_list'))
 
-    return render_template(
-        'walikelas/form_pengamatan.html',
-        daftar_siswa=daftar_siswa,
-        daftar_master_periode=daftar_master_periode,
-        periode_aktif=periode_aktif
-    )
+    return _render()
 
 
 @walikelas_bp.route('/hasil-kelas')
@@ -199,6 +226,9 @@ def pengamatan_tambah():
 def hasil_kelas():
     kelas_diampu = current_user.kelas_diampu or ''
     periode_input = request.args.get('periode', '').strip()
+    label_filter = request.args.get('label', '').strip()
+    if label_filter not in (LABEL_BAIK, LABEL_PP):
+        label_filter = ''
 
     daftar_siswa = Siswa.query.filter_by(kelas=kelas_diampu, is_active=True).order_by(Siswa.kode_siswa).all()
     siswa_ids = [s.id for s in daftar_siswa]
@@ -209,11 +239,13 @@ def hasil_kelas():
     if query_p and periode_input:
         query_p = query_p.filter((Penilaian.periode_id == periode_input) | (Penilaian.periode == periode_input))
 
-    daftar_penilaian = query_p.order_by(Penilaian.periode.desc()).all() if query_p else []
+    semua_penilaian = query_p.order_by(Penilaian.periode.desc()).all() if query_p else []
 
-    n_baik = sum(1 for p in daftar_penilaian if (p.prediksi_c45 or p.label) == 'Baik')
-    n_pp = sum(1 for p in daftar_penilaian if (p.prediksi_c45 or p.label) == 'Perlu Pendampingan')
-    tot = len(daftar_penilaian)
+    # Hitungan Baik / Perlu Pendampingan dihitung dari semua data (bukan hanya yang difilter)
+    n_baik = sum(1 for p in semua_penilaian if _prediksi_penilaian(p) == LABEL_BAIK)
+    n_pp = sum(1 for p in semua_penilaian if _prediksi_penilaian(p) == LABEL_PP)
+    tot = len(semua_penilaian)
+    daftar_penilaian = [p for p in semua_penilaian if _prediksi_penilaian(p) == label_filter] if label_filter else semua_penilaian
     pct_baik = round((n_baik / tot * 100), 1) if tot > 0 else 0
     pct_pp = round((n_pp / tot * 100), 1) if tot > 0 else 0
 
@@ -223,6 +255,7 @@ def hasil_kelas():
         kelas_diampu=kelas_diampu,
         daftar_master_periode=daftar_master_periode,
         periode_terpilih=periode_input,
+        label_filter=label_filter,
         n_baik=n_baik,
         n_pp=n_pp,
         pct_baik=pct_baik,

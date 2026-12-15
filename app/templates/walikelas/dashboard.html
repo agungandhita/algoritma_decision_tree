@@ -9,7 +9,7 @@
   </div>
   <div class="d-flex gap-2">
     <a href="{{ url_for('walikelas.pengamatan_tambah') }}" class="btn btn-primary btn-sm">
-      <i class="bi bi-pencil-square me-1"></i> Tambah Catatan Pengamatan
+      <i class="bi bi-pencil-square me-1"></i> Penilaian Pengamatan
     </a>
     <a href="{{ url_for('walikelas.hasil_kelas') }}" class="btn btn-outline-info btn-sm">
       <i class="bi bi-bar-chart-line me-1"></i> Lihat Hasil Kelas
@@ -34,31 +34,37 @@
   </div>
 
   <div class="col-md-4">
+    <a href="{{ url_for('walikelas.hasil_kelas', label='Baik') }}" class="text-decoration-none" title="Klik untuk melihat daftar siswa kategori Baik">
     <div class="card card-metric p-3">
       <div class="d-flex justify-content-between align-items-center">
         <div>
           <span class="text-muted small fw-semibold text-uppercase">Siswa Kategori Baik</span>
           <h2 class="fw-bold mb-0 text-success">{{ n_baik }}</h2>
+          <small class="text-success">Klik untuk lihat siswa &rarr;</small>
         </div>
         <div class="bg-success-subtle text-success rounded-circle p-3 fs-4">
           <i class="bi bi-check-circle-fill"></i>
         </div>
       </div>
     </div>
+    </a>
   </div>
 
   <div class="col-md-4">
+    <a href="{{ url_for('walikelas.hasil_kelas', label='Perlu Pendampingan') }}" class="text-decoration-none" title="Klik untuk melihat daftar siswa Perlu Pendampingan">
     <div class="card card-metric p-3">
       <div class="d-flex justify-content-between align-items-center">
         <div>
           <span class="text-muted small fw-semibold text-uppercase">Perlu Pendampingan</span>
           <h2 class="fw-bold mb-0 text-danger">{{ n_pp }}</h2>
+          <small class="text-danger">Klik untuk lihat siswa &rarr;</small>
         </div>
         <div class="bg-danger-subtle text-danger rounded-circle p-3 fs-4">
           <i class="bi bi-exclamation-triangle-fill"></i>
         </div>
       </div>
     </div>
+    </a>
   </div>
 </div>
 
@@ -96,7 +102,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="5" class="text-center text-muted py-4">Belum ada catatan pengamatan. Klik "Tambah Catatan Pengamatan" di atas.</td>
+          <td colspan="5" class="text-center text-muted py-4">Belum ada penilaian pengamatan. Klik "Penilaian Pengamatan" di atas.</td>
         </tr>
         {% endfor %}
       </tbody>
